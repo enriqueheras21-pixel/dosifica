@@ -348,6 +348,7 @@ function vHoy(C){
     <div class="tile"><small class="mute">Próximo gasto fijo</small><div class="num">${nx?fmt(nx.x.amount):'—'}</div><small class="mute">${nx?esc(nx.x.name)+' · '+fd(nx.date):'Nada por vencer'}</small></div>
     <div class="tile"><small class="mute">Libre hasta el sueldo</small><div class="num">${fmt(C.rem-C.spentToday)}</div><small class="mute">${t==null?'Mañana cobras':'Mañana: '+fmt(Math.max(0,t))+'/día'}</small></div>
   </div>
+  ${balanceCard(C)}
   ${S.card?cardHoy(C):''}
   <section class="card"><div class="sh"><h2>Cómo se calcula tu dosis</h2></div><div class="formula">
     ${C.usingAj?`<div><span>Saldo que informaste (${fd(parseISO(S.set.ajuste.fecha))})</span><b>${fmt(S.set.ajuste.monto)}</b></div><div><span>− Fijos y cuotas aún pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}`
@@ -359,6 +360,27 @@ function vHoy(C){
   <section class="card"><div class="sh"><h2>Movimientos del período</h2><small class="mute">${recent.length} gastos · ${fmt(sum(recent.map(e=>e.amount)))}</small></div>
   <div class="list">${recent.length?recent.slice(0,40).map(e=>`<div class="item">${ic(e.cat)}<button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editExp" data-id="${esc(e.id)}">${esc(CAT[e.cat]?.n||e.cat)}<small>${fd(parseISO(e.date))}${e.card?' · con tarjeta':''}${e.note?' · '+esc(e.note):''}</small></button><span class="amt">${fmt(e.amount)}</span><button class="x" data-a="delExp" data-id="${esc(e.id)}" aria-label="Eliminar">×</button></div>`).join(''):'<p class="mute">Aún no registras gastos. Toca el botón + cuando compres algo.</p>'}</div></section>`;
 }
+function balanceCard(C){
+  const ext=sum(C.exP.map(e=>e.amount)),inT=C.ingresos+ext;
+  const fij=sum(C.ob.filter(o=>o.kind==='fijo').map(o=>o.amount)),cuo=sum(C.ob.filter(o=>o.kind==='deuda').map(o=>o.amount));
+  const per=S.exp.filter(e=>{const d=parseISO(e.date);return d>=C.start&&d<=C.today}),dia=sum(per.filter(e=>!e.card).map(e=>e.amount)),tar=sum(per.filter(e=>e.card).map(e=>e.amount));
+  const outT=fij+cuo+dia,bal=inT-outT,mx=Math.max(inT,outT,1);
+  const row=(l,v,b)=>`<div class="l2"${b?' style="font-weight:600"':''}><span>${l}</span><span class="amt">${fmt(v)}</span></div>`;
+  return`<section class="card"><div class="sh"><h2>Ingresos vs gastos</h2><small class="mute">${fd(C.start)} – ${fd(addD(C.next,-1))}</small></div>
+  <div class="hb"><div><div class="l2"><span>Entra</span><b class="amt">${fmt(inT)}</b></div><div class="bar"><i style="width:${inT/mx*100}%"></i></div></div>
+  <div><div class="l2"><span>Sale</span><b class="amt">${fmt(outT)}</b></div><div class="bar rojo"><i style="width:${outT/mx*100}%"></i></div></div></div>
+  <div class="formula" style="margin-top:12px">${row('Sueldo',C.ingresos)}${ext?row('Ingresos extra',ext):''}${row('Gastos fijos (incluye pago de tarjeta)',fij)}${cuo?row('Cuotas',cuo):''}${row('Gastos del día a día',dia)}
+  <div class="tot" style="display:flex;justify-content:space-between"><span>${bal>=0?'Te queda':'Te falta'}</span><span class="amt" style="color:${bal>=0?'var(--em)':'var(--coral)'}">${fmt(Math.abs(bal))}</span></div></div>
+  ${tar?`<small class="mute">Compras con tarjeta este período: ${fmt(tar)} (se pagan en la cuota de la tarjeta, no se suman aquí).</small>`:''}
+  ${C.ingresos===0?`<small class="mute">El sueldo se suma el día que cobras.</small>`:''}</section>`}
+function monthCard(){const inc=sum(S.incomes.map(x=>x.freq==='mensual'?+x.amount:x.freq==='quincenal'?x.amount*2:x.amount*52/12));
+  const fij=sum(S.bills.map(b=>+b.amount)),cuo=sum(S.debts.filter(d=>(+d.paidCount||0)<(+d.total||0)).map(d=>+d.amount)),meta=(+S.set.meta||0)*(S.incomes[0]?.freq==='quincenal'?2:S.incomes[0]?.freq==='semanal'?52/12:1);
+  const libre=inc-fij-cuo-meta;
+  return`<section class="card"><div class="sh"><h2>Tu mes en números</h2></div><div class="formula">
+  <div><span>Sueldo del mes</span><b>${fmt(inc)}</b></div><div><span>− Gastos fijos (${S.bills.length})</span><span>${fmt(fij)}</span></div>${cuo?`<div><span>− Cuotas</span><span>${fmt(cuo)}</span></div>`:''}${meta?`<div><span>− Ahorro</span><span>${fmt(meta)}</span></div>`:''}
+  <div class="tot"><span>= Para el día a día</span><b style="color:${libre>=0?'var(--em)':'var(--coral)'}">${fmt(libre)}</b></div>
+  <div><span>Equivale a</span><span>${fmt(Math.max(0,libre)/30)} por día</span></div></div>
+  ${S.card?`<small class="mute">Más el tope de uso de la tarjeta de cada mes.</small>`:''}</section>`}
 function cardHoy(C){const c=S.card,d=cardDebt(),P=cardPlan(),r=C.cardFund?C.cardUsed/C.cardFund:(C.cardUsed?2:0),cls=r>1?'rojo':r>=.8?'amarillo':'';
   return`<section class="card"><div class="sh"><h2>${esc(c.nombre||'Mi tarjeta')}</h2><a class="btn sm ghost" href="#plan" style="display:grid;place-items:center;text-decoration:none">Ver plan</a></div>
   <div class="l2"><span>Uso este mes</span><b class="amt">${fmt(C.cardUsed)} de ${fmt(C.cardFund)}</b></div><div class="bar ${cls}"><i style="width:${Math.min(100,r*100)}%"></i></div>
@@ -379,7 +401,7 @@ function vPlan(C){
   const monthSpent=cat=>{const t=new Date();return sum(S.exp.filter(e=>e.cat===cat&&e.date.slice(0,7)===iso(t).slice(0,7)).map(e=>e.amount))};
   const sec=(t,btn,body)=>`<section class="card"><div class="sh"><h2>${t}</h2>${btn}</div><div class="list">${body}</div></section>`;
   const fr=x=>x.freq==='mensual'?`Mensual · día ${x.day}`:x.freq==='quincenal'?`Quincenal · días ${x.day} y ${x.day2>=31?'último':x.day2}`:`Semanal · cada ${DOW[+x.wd]}`;
-  return vCard(C)+sec('Sueldos fijos','<button class="btn sm" data-a="addInc">Agregar</button>',S.incomes.length?S.incomes.map(x=>`<button class="item" data-a="editInc" data-id="${esc(x.id)}"><span class="t">${esc(x.name)}<small>${fr(x)}</small></span><span class="amt">${fmt(x.amount)}</span></button>`).join(''):'<p class="mute">Agrega tu sueldo para activar la dosificación.</p>')
+  return (S.incomes.length?monthCard():'')+vCard(C)+sec('Sueldos fijos','<button class="btn sm" data-a="addInc">Agregar</button>',S.incomes.length?S.incomes.map(x=>`<button class="item" data-a="editInc" data-id="${esc(x.id)}"><span class="t">${esc(x.name)}<small>${fr(x)}</small></span><span class="amt">${fmt(x.amount)}</span></button>`).join(''):'<p class="mute">Agrega tu sueldo para activar la dosificación.</p>')
   +sec('Entradas extra','<button class="btn sm" data-a="addExtra">Registrar</button>',S.extras.length?S.extras.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8).map(e=>`<button class="item" data-a="delExtra" data-id="${esc(e.id)}"><span class="t">${esc(e.name)}<small>${fd(parseISO(e.date))} · ${S.card?'tarjeta':'ahorro'} ${fmt(e.ahorro)} · imprevistos ${fmt(e.imprev)} · libre ${fmt(e.libre)}</small></span><span class="amt">${fmt(e.amount)}</span></button>`).join(''):`<p class="mute">Bonos, freelance, ventas. Se reparten con tu regla ${S.set.rule.join('/')}.</p>`)
   +`<section class="card"><div class="sh"><h2>Gastos fijos obligatorios</h2><button class="btn sm" data-a="billsTable">${S.bills.length?'Agregar o editar':'Agregar'}</button></div>${S.bills.length?`<div class="grp tot"><span>Total mensual (${S.bills.length} ${S.bills.length===1?'gasto':'gastos'})</span><span class="amt">${fmt(sum(S.bills.map(b=>b.amount)))}</span></div>`+BILLCATS.map(c=>[c,S.bills.filter(b=>bcat(b)===c)]).filter(g=>g[1].length).map(([c,l])=>`<div class="grp"><span>${esc(c)}</span><span class="amt">${fmt(sum(l.map(b=>b.amount)))}</span></div><div class="list">${l.slice().sort((a,b)=>a.day-b.day).map(x=>{const o=occOf(x);return`<div class="item"><button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editBill" data-id="${esc(x.id)}">${esc(x.name)}<small>día ${x.day} · ${fmt(x.amount)}</small></button>${o?statusBtn(o):`<span class="st futuro">${fd(nextOcc(x))}</span>`}</div>`}).join('')}</div>`).join(''):'<p class="mute">Arriendo, luz, agua, internet, WiFi, teléfono móvil, seguros, suscripciones… Cada uno con su propio monto.</p>'}</section>`
   +sec('Deudas y cuotas','<button class="btn sm" data-a="addDebt">Agregar</button>',S.debts.length?S.debts.map(x=>{const o=occOf(x),pc=+x.paidCount||0,tot=+x.total||0,done=pc>=tot&&!(o&&o.paid);
