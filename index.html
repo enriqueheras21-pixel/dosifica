@@ -145,6 +145,9 @@ textarea{min-height:140px;font-size:13px;font-family:ui-monospace,monospace}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:#7fe0bf;font:600 15px Inter,sans-serif;min-height:40px;cursor:pointer}
 .empty{text-align:center;padding:10px 0}
+.lb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,8em);gap:8px}
+.lb .lbb{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+form.lb[data-f=wallet]{grid-template-columns:minmax(0,1fr) auto}
 .l2{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .pt{width:100%;border-collapse:collapse;font-size:15px}.pt th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:6px 4px;border-bottom:1px solid var(--line)}
 .pt td{padding:7px 4px;border-bottom:1px solid var(--line);white-space:nowrap}.pt td+td,.pt th+th{text-align:right}
@@ -342,6 +345,7 @@ function vHoy(C){
     <p class="proj">${diff(C.today,C.simStart)+1<5?`En unos días, con más gastos anotados, aquí verás cómo llegarías al sueldo si sigues gastando igual.`:`Si sigues gastando unos ${fmt(C.avg)} diarios, llegarás al sueldo con <b class="${C.proj>=0?'pos':'neg'}">${C.proj>=0?fmt(C.proj)+' de sobra':fmt(-C.proj)+' de menos'}</b>.`}</p>
     <div class="pills" aria-label="Días del período">${pillbox(C)}</div>
   </section>
+  ${libreta(C)}
   ${alerts(C)}
   <div class="tiles">
     <div class="tile"><small class="mute">Próximo sueldo</small><div class="num">${C.left} ${C.left===1?'día':'días'}</div><small class="mute">${DOW[C.next.getDay()]} ${fd(C.next)}</small></div>
@@ -360,6 +364,30 @@ function vHoy(C){
   <section class="card"><div class="sh"><h2>Movimientos del período</h2><small class="mute">${recent.length} gastos · ${fmt(sum(recent.map(e=>e.amount)))}</small></div>
   <div class="list">${recent.length?recent.slice(0,40).map(e=>`<div class="item">${ic(e.cat)}<button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editExp" data-id="${esc(e.id)}">${esc(CAT[e.cat]?.n||e.cat)}<small>${fd(parseISO(e.date))}${e.card?' · con tarjeta':''}${e.note?' · '+esc(e.note):''}</small></button><span class="amt">${fmt(e.amount)}</span><button class="x" data-a="delExp" data-id="${esc(e.id)}" aria-label="Eliminar">×</button></div>`).join(''):'<p class="mute">Aún no registras gastos. Toca el botón + cuando compres algo.</p>'}</div></section>`;
 }
+/* ===== Libreta: saldo a la vista ===== */
+const GUESS=[['super',/super|lider|líder|jumbo|tottus|unimarc|santa isabel|feria|pan |panader|verdur|carne/],['transp',/metro|micro|bip|uber(?! eats)|didi|taxi|colectivo|peaje|pasaje/],['comb',/bencina|combustible|copec|shell|petrobras|aramco/],['farm',/farmacia|remedio|cruz verde|ahumada|salcobrand|medicam/],['delivery',/rappi|pedidos ?ya|uber eats|delivery/],['cafe',/cafe|café|snack|bebida|helado|dulce/],['comida',/almuerzo|completo|sushi|restor|restaurant|comida|once/],['hogar',/ferreter|sodimac|easy|limpieza|hogar/],['salidas',/cine|salida|cerveza|bar /]];
+const guessCat=t=>{t=' '+String(t).toLowerCase()+' ';for(const [c,r] of GUESS)if(r.test(t))return c;return'otro'};
+const nrm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+function ledger(){const w=S.wallet;if(!w)return null;const f=parseISO(w.fecha),t0=+w.ts||0,L=[],today=d0(new Date());
+  for(let d=addD(f,1);d<=today;d=addD(d,1))S.incomes.forEach(x=>{if(incomeOn(x,d))L.push({ts:+d,date:iso(d),desc:x.name||'Sueldo',amt:+x.amount})});
+  S.extras.filter(e=>e.ts>t0).forEach(e=>L.push({ts:e.ts,date:e.date,desc:e.name,amt:+e.amount}));
+  S.exp.filter(e=>!e.card&&(e.ts||0)>t0).forEach(e=>L.push({ts:e.ts,date:e.date,desc:e.note||(CAT[e.cat]?.n||'Gasto'),amt:-e.amount,id:e.id}));
+  Object.entries(S.paid).forEach(([k,ts])=>{if(ts<=t0)return;const id=k.split(':')[0],x=S.bills.find(b=>b.id===id)||S.debts.find(b=>b.id===id);if(x)L.push({ts,date:iso(new Date(ts)),desc:'Pago '+x.name.replace(/^Pago /,''),amt:-x.amount})});
+  (S.cardPays||[]).filter(p=>p.ts>t0&&!String(p.key).startsWith('cardpay:')).forEach(p=>L.push({ts:p.ts,date:p.date,desc:p.nota||'Abono tarjeta',amt:-p.amount}));
+  L.sort((a,b)=>a.ts-b.ts);let bal=+w.monto;L.forEach(x=>{bal+=x.amt;x.bal=bal});return{L,bal}}
+let ledgerAll=false;
+function setWallet(m){const t=iso(new Date());S.wallet={monto:m,fecha:t,ts:Date.now()};S.set.ajuste={monto:m,fecha:t,ts:Date.now()}}
+function libreta(C){const g=ledger();
+  if(!g)return`<section class="card"><div class="sh"><h2>Mi libreta</h2></div><p class="mute" style="margin:0 0 10px">Anota tus gastos con una descripción y ve cómo baja tu saldo. Para empezar: ¿cuánto dinero tienes hoy (cuenta + efectivo)?</p>
+   <form class="lb" data-f="wallet"><input name="m" inputmode="decimal" placeholder="Ej.: 45.000" aria-label="Saldo de hoy"><button class="btn">Empezar</button></form></section>`;
+  const rows=g.L.slice().reverse(),show=ledgerAll?rows:rows.slice(0,6);
+  return`<section class="card"><div class="sh"><h2>Mi libreta</h2><button class="btn sm ghost" data-a="walletSet">Corregir saldo</button></div>
+  <small class="mute">Saldo ahora</small><div class="num" style="font-size:clamp(34px,10vw,48px);margin:2px 0 10px;color:${g.bal<0?'var(--coral)':'inherit'}">${fmt(g.bal)}</div>
+  <form class="lb" data-f="led"><input name="d" placeholder="¿En qué gastaste?" aria-label="Descripción" autocomplete="off"><input name="m" inputmode="decimal" placeholder="Monto" aria-label="Monto" class="lm">
+   <div class="lbb"><button class="btn" name="k" value="out">− Gasto</button><button class="btn ghost" name="k" value="in" type="submit">+ Ingreso</button></div></form>
+  <div class="list" style="margin-top:6px">${show.map(x=>`<div class="item"><span class="t">${esc(x.desc)}<small>${fd(parseISO(x.date))} · saldo ${fmt(x.bal)}</small></span><span class="amt" style="color:${x.amt<0?'var(--coral)':'var(--em)'}">${x.amt<0?'−':'+'}${fmt(Math.abs(x.amt))}</span>${x.id?`<button class="x" data-a="delExp" data-id="${esc(x.id)}" aria-label="Borrar">×</button>`:''}</div>`).join('')}
+   <div class="item"><span class="t">Saldo inicial<small>${fd(parseISO(S.wallet.fecha))}</small></span><span class="amt">${fmt(S.wallet.monto)}</span></div></div>
+  ${rows.length>6?`<button class="btn ghost sm" data-a="ledgerAll" style="margin-top:8px">${ledgerAll?'Ver menos':'Ver todos ('+rows.length+')'}</button>`:''}</section>`}
 function balanceCard(C){
   const ext=sum(C.exP.map(e=>e.amount)),inT=C.ingresos+ext;
   const fij=sum(C.ob.filter(o=>o.kind==='fijo').map(o=>o.amount)),cuo=sum(C.ob.filter(o=>o.kind==='deuda').map(o=>o.amount));
@@ -653,6 +681,8 @@ const A={
  editExp:d=>{const x=byId(S.exp,d.id);form('Editar gasto',F.exp,{...x,card:x.card?'1':''},o=>need(o,'amount')||(o.card=!!o.card,upsert(S.exp,o),null),()=>S.exp=S.exp.filter(z=>z!==x))},
  delExp:d=>{const x=byId(S.exp,d.id);S.exp=S.exp.filter(z=>z!==x);save();render();toast('Gasto eliminado','Deshacer',()=>{S.exp.push(x);save();render()})},
  pay:d=>togglePay(d.kind,d.id,d.date),
+ ledgerAll:()=>{ledgerAll=!ledgerAll;render()},
+ walletSet:()=>form('Corregir saldo',[{k:'m',l:'¿Cuánto tienes ahora (cuenta + efectivo)?',t:'money'}],{m:''},o=>{setWallet(o.m)},null,()=>'La libreta parte de nuevo desde este monto. Tus gastos anotados no se borran.'),
  cardCfg:()=>{const nm=new Date();nm.setDate(1);nm.setMonth(nm.getMonth()+1);const c=S.card||{nombre:'CMR Falabella',inicio:iso(nm).slice(0,7)};
    form('Mi tarjeta de crédito',[{k:'nombre',l:'Nombre',t:'text',ph:'CMR Falabella'},{k:'cupo',l:'Cupo total',t:'money'},{k:'deuda',l:'Deuda actual (lo utilizado hoy)',t:'money'},{k:'tasa',l:'Tasa de interés mensual %',t:'text',ph:'2,95',hint:'Sale en tu estado de cuenta. Si no la sabes, deja 2,95.'},{k:'pago',l:'Cuánto pagas al mes',t:'money'},{k:'dia',l:'Día de vencimiento del pago',t:'num'},{k:'topeIni',l:'Tope de uso de la tarjeta este mes',t:'money',hint:'Lo que te permites volver a gastar con la tarjeta. Ej.: si pagas 350.000, empieza con 325.000.'},{k:'bajada',l:'Bajar el tope cada mes en',t:'money',hint:'Recomendado: 25.000. Así cada mes la usas un poco menos.'},{k:'inicio',l:'El plan parte en',t:'select',o:[0,1,2].map(k=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+k);return[iso(d).slice(0,7),MESL[d.getMonth()]+' '+d.getFullYear()]})}],
    {...c,tasa:String(c.tasa??'2,95').replace('.',',')},o=>{if(!o.cupo||!o.pago)return'Completa cupo y pago mensual.';if(o.dia<1||o.dia>31)return'El día de vencimiento debe ir de 1 a 31.';
@@ -677,6 +707,16 @@ const A={
  wipe:()=>confirmBox('Se borrarán todos tus datos de este dispositivo. Exporta un respaldo antes si lo necesitas.',()=>{S=blank();save();render();toast('Datos borrados')},'Borrar todo')
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const f=A[el.dataset.a];if(f){e.preventDefault();f(el.dataset)}});
+let lastBtn=null;document.addEventListener('click',e=>{const b=e.target.closest('form.lb button');lastBtn=b?b.value:null},true);
+document.addEventListener('submit',e=>{const f=e.target.closest('form.lb');if(!f)return;e.preventDefault();
+  const m=pm(f.m.value);if(!m){f.m.classList.add('shake');f.m.focus();setTimeout(()=>f.m.classList.remove('shake'),700);return}
+  if(f.dataset.f==='wallet'){setWallet(m);save();render();return toast('Libreta lista')}
+  const d=f.d.value.trim(),k=e.submitter?.value||lastBtn||'out';
+  if(k==='in'){S.extras.push({id:uid(),name:d||'Ingreso',amount:m,date:iso(new Date()),ts:Date.now(),ahorro:0,imprev:0,libre:m});save();render();return toast('Ingreso anotado: '+fmt(m))}
+  const C=calc(),hit=d&&C.ob.find(o=>!o.paid&&nrm(o.x.name).split(/\s+/).some(w=>w.length>2&&nrm(d).includes(w)));
+  if(hit){togglePay(hit.kind,hit.x.id,iso(hit.date));return toast(hit.x.name+' marcado como pagado')}
+  const ex={id:uid(),amount:m,cat:guessCat(d),date:iso(new Date()),note:d,ts:Date.now()};S.exp.push(ex);save();render();
+  toast(`${d||'Gasto'}: −${fmt(m)}`,'Deshacer',()=>{S.exp=S.exp.filter(z=>z!==ex);save();render()})});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.set){S.set[t.dataset.set]=t.value;save();render();toast('Ajuste guardado')}
   else if(t.dataset.rule!=null){S.set.rule[+t.dataset.rule]=parseInt(t.value)||0;save();render()}});
