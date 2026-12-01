@@ -339,7 +339,7 @@ function vHoy(C){
     <div class="big num">${fmt(Math.max(0,avail))}</div>
     <div class="bar ${C.status}"><i style="width:${Math.min(100,C.ratio*100)}%"></i></div>
     <span><span class="dot ${C.status}"></span>Gastado ${fmt(C.spentToday)} de ${fmt(Math.max(0,C.dose))}${C.mode==='manana'&&C.carry>1?` · incluye ${fmt(C.carry)} que te sobró ayer`:''}</span>
-    <p class="proj">A tu ritmo de gasto actual, llegarás al próximo pago con <b class="${C.proj>=0?'pos':'neg'}">${fmtS(C.proj)} ${C.proj>=0?'a favor':'en contra'}</b></p>
+    <p class="proj">${diff(C.today,C.simStart)+1<5?`En unos días, con más gastos anotados, aquí verás cómo llegarías al sueldo si sigues gastando igual.`:`Si sigues gastando unos ${fmt(C.avg)} diarios, llegarás al sueldo con <b class="${C.proj>=0?'pos':'neg'}">${C.proj>=0?fmt(C.proj)+' de sobra':fmt(-C.proj)+' de menos'}</b>.`}</p>
     <div class="pills" aria-label="Días del período">${pillbox(C)}</div>
   </section>
   ${alerts(C)}
