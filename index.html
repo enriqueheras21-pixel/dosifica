@@ -295,7 +295,8 @@ function calc(){
   const status=ratio>1?'rojo':ratio>=.85?'amarillo':'verde';
   days[iso(today)]={dose,s:spentToday};
   const cardUsed=sum(S.exp.filter(e=>e.card&&parseISO(e.date)>=start&&parseISO(e.date)<=today).map(e=>e.amount));
-  return{cardFund,cardUsed,cardKey,today,start,next,left,ob,obPaid,ingresos,exP,extraLibre,meta,obTotal,obPend,libreTotal,usingAj,simStart,rem0,rem,carry,alc,days,dose,spentToday,spentAll,avg,proj,ratio,status,none:P.none,mode};
+  const wait=!P.none&&!usingAj&&ts>start;
+  return{wait,cardFund,cardUsed,cardKey,today,start,next,left,ob,obPaid,ingresos,exP,extraLibre,meta,obTotal,obPend,libreTotal,usingAj,simStart,rem0,rem,carry,alc,days,dose,spentToday,spentAll,avg,proj,ratio,status,none:P.none,mode};
 }
 /* dosis de mañana si hoy se gasta "extra" adicional */
 function tomorrow(C,extra){const s=C.spentToday+extra,l=C.left-1;if(l<1)return null;
@@ -323,10 +324,11 @@ function backupDays(){const b=getBackup(),ref=b?new Date(b):parseISO(S.set.creat
 function alerts(C){const A=[];
   const hasData=S.incomes.length||S.exp.length||S.bills.length,bd=backupDays();
   if(hasData&&bd>14)A.push(['info',`${getBackup()?`Hace ${bd} días que no guardas`:'Aún no guardas'} un respaldo. Si se limpia el navegador o cambias de teléfono, perderías tus datos.`,`<button class="btn sm deep" data-a="backup">Descargar respaldo</button>`]);
-  if(C.usingAj===false&&parseISO(S.set.trackStart)>C.start&&!C.none)A.push(['info',`Empezaste a usar Dosifica a mitad de período. Dime cuánto dinero tienes hoy y la dosis quedará exacta.`,`<button class="btn sm deep" data-a="ajuste">Ajustar saldo</button>`]);
+  if(false)A.push(['info',`Empezaste a usar Dosifica a mitad de período. Dime cuánto dinero tienes hoy y la dosis quedará exacta.`,`<button class="btn sm deep" data-a="ajuste">Ajustar saldo</button>`]);
   C.ob.filter(o=>o.st==='vencido').forEach(o=>A.push(['bad',`<b>${esc(o.x.name)}</b> venció el ${fd(o.date)} · ${fmt(o.amount)}`,statusBtn(o)]));
   upcoming(3).forEach(o=>A.push(['',`<b>${esc(o.x.name)}</b> vence ${rel(o.date)} (${fd(o.date)}) · ${fmt(o.x.amount)}`,statusBtn({...o,st:'pendiente',amount:o.x.amount})]));
-  if(C.rem<0)A.push(['bad',`Tus compromisos del período superan lo que entra por <b>${fmt(-C.rem)}</b>. Revisa el Plan o registra un ingreso extra.`,'']);
+  if(C.wait){}
+  else if(C.rem<0)A.push(['bad',`Tus compromisos del período superan lo que entra por <b>${fmt(-C.rem)}</b>. Revisa el Plan o registra un ingreso extra.`,'']);
   else if(C.status==='rojo'){const t=tomorrow(C,0);A.push(['bad',`Hoy te pasaste de la dosis por <b>${fmt(C.spentToday-C.dose)}</b>. No pasa nada: ${t==null?'mañana cobras.':'mañana tu dosis se ajusta a <b>'+fmt(Math.max(0,t))+'</b>.'}`,''])}
   return A.map(([c,t,b])=>`<div class="alert ${c}"><p>${t}</p>${b}</div>`).join('')}
 function pillbox(C){let h='';for(let d=new Date(C.start);d<C.next;d=addD(d,1)){const k=iso(d),dd=C.days[k];let c='';
@@ -335,32 +337,36 @@ function pillbox(C){let h='';for(let d=new Date(C.start);d<C.next;d=addD(d,1)){c
   return h+`<span class="pay" title="Próximo sueldo ${fd(C.next)}">$</span>`}
 function vHoy(C){
   if(!S.incomes.length)return`<section class="card empty"><h2 style="font-size:26px;margin-bottom:8px">Tu dinero, en dosis diarias</h2><p class="mute">Configura tu sueldo y tus gastos fijos, y Dosifica te dirá cuánto puedes gastar hoy sin comprometer lo que viene.</p><button class="btn" data-a="addInc">Configurar mi sueldo</button><button class="btn ghost" data-a="seed">Cargar datos de ejemplo</button></section>`;
-  const avail=C.dose-C.spentToday,nx=upcoming(45)[0],t=tomorrow(C,0);
+  const avail=C.dose-C.spentToday,nx=upcoming(45)[0],t=tomorrow(C,0),W=C.wait;
   const recent=S.exp.filter(e=>parseISO(e.date)>=C.start).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
-  return`<section class="card hero">
+  return`<section class="card hero">${W?`
+    <span class="mute">${DOW[C.today.getDay()]} ${fd(C.today)}</span>
+    <h2 style="font-size:clamp(26px,7vw,34px);margin:8px 0 6px">Tu primera dosis llega el ${fd(C.next)}</h2>
+    <p style="margin:0;color:#cfe2ee">Cuando cobres, Dosifica calcula cuánto puedes gastar cada día. Mientras tanto, anota en <b>Mi libreta</b> lo que gastes.</p>
+    <div class="pills" aria-label="Días del período">${pillbox(C)}</div></section>`:`
     <span class="mute">Dosis disponible hoy · ${DOW[C.today.getDay()]} ${fd(C.today)}</span>
     <div class="big num">${fmt(Math.max(0,avail))}</div>
     <div class="bar ${C.status}"><i style="width:${Math.min(100,C.ratio*100)}%"></i></div>
     <span><span class="dot ${C.status}"></span>Gastado ${fmt(C.spentToday)} de ${fmt(Math.max(0,C.dose))}${C.mode==='manana'&&C.carry>1?` · incluye ${fmt(C.carry)} que te sobró ayer`:''}</span>
     <p class="proj">${diff(C.today,C.simStart)+1<5?`En unos días, con más gastos anotados, aquí verás cómo llegarías al sueldo si sigues gastando igual.`:`Si sigues gastando unos ${fmt(C.avg)} diarios, llegarás al sueldo con <b class="${C.proj>=0?'pos':'neg'}">${C.proj>=0?fmt(C.proj)+' de sobra':fmt(-C.proj)+' de menos'}</b>.`}</p>
     <div class="pills" aria-label="Días del período">${pillbox(C)}</div>
-  </section>
+  </section>`}
   ${libreta(C)}
   ${alerts(C)}
   <div class="tiles">
     <div class="tile"><small class="mute">Próximo sueldo</small><div class="num">${C.left} ${C.left===1?'día':'días'}</div><small class="mute">${DOW[C.next.getDay()]} ${fd(C.next)}</small></div>
     <div class="tile"><small class="mute">Próximo gasto fijo</small><div class="num">${nx?fmt(nx.x.amount):'—'}</div><small class="mute">${nx?esc(nx.x.name)+' · '+fd(nx.date):'Nada por vencer'}</small></div>
-    <div class="tile"><small class="mute">Libre hasta el sueldo</small><div class="num">${fmt(C.rem-C.spentToday)}</div><small class="mute">${t==null?'Mañana cobras':'Mañana: '+fmt(Math.max(0,t))+'/día'}</small></div>
+    <div class="tile"><small class="mute">Libre hasta el sueldo</small><div class="num">${W?'—':fmt(C.rem-C.spentToday)}</div><small class="mute">${W?'Se calcula al cobrar':t==null?'Mañana cobras':'Mañana: '+fmt(Math.max(0,t))+'/día'}</small></div>
   </div>
-  ${balanceCard(C)}
+  ${W?'':balanceCard(C)}
   ${S.card?cardHoy(C):''}
-  <section class="card"><div class="sh"><h2>Cómo se calcula tu dosis</h2></div><div class="formula">
+  ${W?'':`<section class="card"><div class="sh"><h2>Cómo se calcula tu dosis</h2></div><div class="formula">
     ${C.usingAj?`<div><span>Saldo que informaste (${fd(parseISO(S.set.ajuste.fecha))})</span><b>${fmt(S.set.ajuste.monto)}</b></div><div><span>− Fijos y cuotas aún pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}`
     :`<div><span>Ingresos del período</span><b>${fmt(C.ingresos)}</b></div><div><span>+ Extras (parte libre)</span><span>${fmt(C.extraLibre)}</span></div><div><span>− Fijos y cuotas ya pagados</span><span>${fmt(C.obPaid)}</span></div><div><span>− Fijos y cuotas pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}<div class="tot"><span>= Saldo libre del período</span><span>${fmt(C.rem0)}</span></div>`}
     <div><span>− Gastado antes de hoy${C.mode==='alcancia'?' y enviado a la alcancía':''}</span><span>${fmt(C.rem0-C.rem)}</span></div>
     <div class="tot"><span>= Saldo real disponible</span><span>${fmt(C.rem)}</span></div>
     <div><span>${C.mode==='manana'?`(${fmt(C.rem)} − ${fmt(C.carry)} arrastre) ÷ ${C.left} días + arrastre`:`÷ ${C.left} ${C.left===1?'día':'días'} restantes`}</span><b>${fmt(C.dose)}/día</b></div>
-  </div><p class="mute" style="margin:12px 0 0;font-size:14px">Tu ritmo promedio: ≈ ${fmt(C.avg)} por día desde ${fd(C.simStart)}. Las compras en cuotas no tocan la dosis: quedan agendadas como cuotas.</p></section>
+  </div><p class="mute" style="margin:12px 0 0;font-size:14px">Tu ritmo promedio: ≈ ${fmt(C.avg)} por día desde ${fd(C.simStart)}. Las compras en cuotas no tocan la dosis: quedan agendadas como cuotas.</p></section>`}
   <section class="card"><div class="sh"><h2>Movimientos del período</h2><small class="mute">${recent.length} gastos · ${fmt(sum(recent.map(e=>e.amount)))}</small></div>
   <div class="list">${recent.length?recent.slice(0,40).map(e=>`<div class="item">${ic(e.cat)}<button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editExp" data-id="${esc(e.id)}">${esc(CAT[e.cat]?.n||e.cat)}<small>${fd(parseISO(e.date))}${e.card?' · con tarjeta':''}${e.note?' · '+esc(e.note):''}</small></button><span class="amt">${fmt(e.amount)}</span><button class="x" data-a="delExp" data-id="${esc(e.id)}" aria-label="Eliminar">×</button></div>`).join(''):'<p class="mute">Aún no registras gastos. Toca el botón + cuando compres algo.</p>'}</div></section>`;
 }
