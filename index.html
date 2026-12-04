@@ -145,6 +145,14 @@ textarea{min-height:140px;font-size:13px;font-family:ui-monospace,monospace}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:#7fe0bf;font:600 15px Inter,sans-serif;min-height:40px;cursor:pointer}
 .empty{text-align:center;padding:10px 0}
+.win2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.win{display:grid;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:18px;padding:16px;cursor:pointer;font:inherit;min-height:120px;align-content:center}
+.win small{color:var(--mute);font-size:13px}.win b{font-size:clamp(22px,6.4vw,30px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win.pos{background:var(--emS);border-color:transparent}.win.pos b{color:var(--em)}.win.neg{background:var(--coralS);border-color:transparent}.win.neg b{color:var(--coral)}
+details.fold{padding:0}details.fold>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 18px;cursor:pointer;font:600 17px "Space Grotesk",Inter,sans-serif;min-height:56px}
+details.fold>summary::-webkit-details-marker{display:none}details.fold>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-left:4px;flex:none;transition:transform .2s}
+details.fold[open]>summary::after{transform:rotate(-135deg)}details.fold>summary span{flex:1}details.fold>summary b{font-weight:600;white-space:nowrap}
+details.fold>:not(summary){margin:0 18px 18px}details.fold>section.card{border:0;padding:0;background:none}details.fold>section.card>.sh:first-child h2{display:none}
 .lb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,8em);gap:8px}
 .lb .lbb{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 form.lb[data-f=wallet]{grid-template-columns:minmax(0,1fr) auto}
@@ -351,6 +359,7 @@ function vHoy(C){
     <p class="proj">${diff(C.today,C.simStart)+1<5?`En unos días, con más gastos anotados, aquí verás cómo llegarías al sueldo si sigues gastando igual.`:`Si sigues gastando unos ${fmt(C.avg)} diarios, llegarás al sueldo con <b class="${C.proj>=0?'pos':'neg'}">${C.proj>=0?fmt(C.proj)+' de sobra':fmt(-C.proj)+' de menos'}</b>.`}</p>
     <div class="pills" aria-label="Días del período">${pillbox(C)}</div>
   </section>`}
+  ${dosVentanas(C)}
   ${libreta(C)}
   ${alerts(C)}
   <div class="tiles">
@@ -358,18 +367,29 @@ function vHoy(C){
     <div class="tile"><small class="mute">Próximo gasto fijo</small><div class="num">${nx?fmt(nx.x.amount):'—'}</div><small class="mute">${nx?esc(nx.x.name)+' · '+fd(nx.date):'Nada por vencer'}</small></div>
     <div class="tile"><small class="mute">Libre hasta el sueldo</small><div class="num">${W?'—':fmt(C.rem-C.spentToday)}</div><small class="mute">${W?'Se calcula al cobrar':t==null?'Mañana cobras':'Mañana: '+fmt(Math.max(0,t))+'/día'}</small></div>
   </div>
-  ${W?'':balanceCard(C)}
-  ${S.card?cardHoy(C):''}
-  ${W?'':`<section class="card"><div class="sh"><h2>Cómo se calcula tu dosis</h2></div><div class="formula">
+  ${W?'':fold('Ingresos vs gastos','',balanceCard(C))}
+  ${S.card?fold(esc(S.card.nombre||'Mi tarjeta'),fmt(cardDebt()),cardHoy(C)):''}
+  ${W?'':`<details class="card fold"><summary><span>Cómo se calcula tu dosis</span><b>${fmt(Math.max(0,C.dose))}/día</b></summary><div class="formula">
     ${C.usingAj?`<div><span>Saldo que informaste (${fd(parseISO(S.set.ajuste.fecha))})</span><b>${fmt(S.set.ajuste.monto)}</b></div><div><span>− Fijos y cuotas aún pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}`
     :`<div><span>Ingresos del período</span><b>${fmt(C.ingresos)}</b></div><div><span>+ Extras (parte libre)</span><span>${fmt(C.extraLibre)}</span></div><div><span>− Fijos y cuotas ya pagados</span><span>${fmt(C.obPaid)}</span></div><div><span>− Fijos y cuotas pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}<div class="tot"><span>= Saldo libre del período</span><span>${fmt(C.rem0)}</span></div>`}
     <div><span>− Gastado antes de hoy${C.mode==='alcancia'?' y enviado a la alcancía':''}</span><span>${fmt(C.rem0-C.rem)}</span></div>
     <div class="tot"><span>= Saldo real disponible</span><span>${fmt(C.rem)}</span></div>
     <div><span>${C.mode==='manana'?`(${fmt(C.rem)} − ${fmt(C.carry)} arrastre) ÷ ${C.left} días + arrastre`:`÷ ${C.left} ${C.left===1?'día':'días'} restantes`}</span><b>${fmt(C.dose)}/día</b></div>
-  </div><p class="mute" style="margin:12px 0 0;font-size:14px">Tu ritmo promedio: ≈ ${fmt(C.avg)} por día desde ${fd(C.simStart)}. Las compras en cuotas no tocan la dosis: quedan agendadas como cuotas.</p></section>`}
-  <section class="card"><div class="sh"><h2>Movimientos del período</h2><small class="mute">${recent.length} gastos · ${fmt(sum(recent.map(e=>e.amount)))}</small></div>
-  <div class="list">${recent.length?recent.slice(0,40).map(e=>`<div class="item">${ic(e.cat)}<button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editExp" data-id="${esc(e.id)}">${esc(CAT[e.cat]?.n||e.cat)}<small>${fd(parseISO(e.date))}${e.card?' · con tarjeta':''}${e.note?' · '+esc(e.note):''}</small></button><span class="amt">${fmt(e.amount)}</span><button class="x" data-a="delExp" data-id="${esc(e.id)}" aria-label="Eliminar">×</button></div>`).join(''):'<p class="mute">Aún no registras gastos. Toca el botón + cuando compres algo.</p>'}</div></section>`;
+  </div><p class="mute" style="margin:12px 0 0;font-size:14px">Tu ritmo promedio: ≈ ${fmt(C.avg)} por día desde ${fd(C.simStart)}. Las compras en cuotas no tocan la dosis: quedan agendadas como cuotas.</p></details>`}
+  <details class="card fold"><summary><span>Movimientos del período</span><b>${fmt(sum(recent.map(e=>e.amount)))}</b></summary>
+  <div class="list">${recent.length?recent.slice(0,40).map(e=>`<div class="item">${ic(e.cat)}<button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editExp" data-id="${esc(e.id)}">${esc(CAT[e.cat]?.n||e.cat)}<small>${fd(parseISO(e.date))}${e.card?' · con tarjeta':''}${e.note?' · '+esc(e.note):''}</small></button><span class="amt">${fmt(e.amount)}</span><button class="x" data-a="delExp" data-id="${esc(e.id)}" aria-label="Eliminar">×</button></div>`).join(''):'<p class="mute">Aún no registras gastos. Toca el botón + cuando compres algo.</p>'}</div></details>`;
 }
+/* ===== Dos ventanas: gastos fijos y saldo ===== */
+const fold=(t,v,html)=>`<details class="card fold"><summary><span>${t}</span><b>${v}</b></summary>${html}</details>`;
+function fijosMes(){return sum(S.bills.map(b=>+b.amount))+sum(S.debts.filter(d=>(+d.paidCount||0)<(+d.total||0)).map(d=>+d.amount))}
+function sueldoMes(){return sum(S.incomes.map(x=>x.freq==='mensual'?+x.amount:x.freq==='quincenal'?x.amount*2:x.amount*52/12))}
+function ventanas(C){const g=ledger(),pend=C.ob.filter(o=>!o.paid),pendT=sum(pend.map(o=>o.amount)),mes=fijosMes();
+  return g?{base:g.bal,baseL:'Saldo en la libreta',fij:pendT,fijL:'Fijos por pagar hasta el sueldo',libre:g.bal-pendT,pend,mes,real:true}
+          :{base:sueldoMes(),baseL:'Sueldo del mes',fij:mes,fijL:'Gastos fijos del mes',libre:sueldoMes()-mes,pend,mes,real:false}}
+function dosVentanas(C){const V=ventanas(C);
+  return`<div class="win2">
+   <button class="win" data-a="winFijos"><small>Gastos fijos</small><b class="num">${fmt(V.real?V.fij:V.mes)}</b><small>${V.real?(V.pend.length?`${V.pend.length} por pagar hasta el sueldo`:'Todo pagado'):`${S.bills.length+S.debts.length} gastos al mes`}</small></button>
+   <button class="win ${V.libre<0?'neg':'pos'}" data-a="winSaldo"><small>${V.libre<0?'Te falta':'Te queda'}</small><b class="num">${fmt(Math.abs(V.libre))}</b><small>${V.real?'saldo menos fijos por pagar':'sueldo menos gastos fijos'}</small></button></div>`}
 /* ===== Libreta: saldo a la vista ===== */
 const GUESS=[['super',/super|lider|líder|jumbo|tottus|unimarc|santa isabel|feria|pan |panader|verdur|carne/],['transp',/metro|micro|bip|uber(?! eats)|didi|taxi|colectivo|peaje|pasaje/],['comb',/bencina|combustible|copec|shell|petrobras|aramco/],['farm',/farmacia|remedio|cruz verde|ahumada|salcobrand|medicam/],['delivery',/rappi|pedidos ?ya|uber eats|delivery/],['cafe',/cafe|café|snack|bebida|helado|dulce/],['comida',/almuerzo|completo|sushi|restor|restaurant|comida|once/],['hogar',/ferreter|sodimac|easy|limpieza|hogar/],['salidas',/cine|salida|cerveza|bar /]];
 const guessCat=t=>{t=' '+String(t).toLowerCase()+' ';for(const [c,r] of GUESS)if(r.test(t))return c;return'otro'};
@@ -386,14 +406,14 @@ function setWallet(m){const t=iso(new Date());S.wallet={monto:m,fecha:t,ts:Date.
 function libreta(C){const g=ledger();
   if(!g)return`<section class="card"><div class="sh"><h2>Mi libreta</h2></div><p class="mute" style="margin:0 0 10px">Anota tus gastos con una descripción y ve cómo baja tu saldo. Para empezar: ¿cuánto dinero tienes hoy (cuenta + efectivo)?</p>
    <form class="lb" data-f="wallet"><input name="m" inputmode="decimal" placeholder="Ej.: 45.000" aria-label="Saldo de hoy"><button class="btn">Empezar</button></form></section>`;
-  const rows=g.L.slice().reverse(),show=ledgerAll?rows:rows.slice(0,6);
+  const rows=g.L.slice().reverse(),show=ledgerAll?rows:rows.slice(0,3);
   return`<section class="card"><div class="sh"><h2>Mi libreta</h2><button class="btn sm ghost" data-a="walletSet">Corregir saldo</button></div>
   <small class="mute">Saldo ahora</small><div class="num" style="font-size:clamp(34px,10vw,48px);margin:2px 0 10px;color:${g.bal<0?'var(--coral)':'inherit'}">${fmt(g.bal)}</div>
   <form class="lb" data-f="led"><input name="d" placeholder="¿En qué gastaste?" aria-label="Descripción" autocomplete="off"><input name="m" inputmode="decimal" placeholder="Monto" aria-label="Monto" class="lm">
    <div class="lbb"><button class="btn" name="k" value="out">− Gasto</button><button class="btn ghost" name="k" value="in" type="submit">+ Ingreso</button></div></form>
   <div class="list" style="margin-top:6px">${show.map(x=>`<div class="item"><span class="t">${esc(x.desc)}<small>${fd(parseISO(x.date))} · saldo ${fmt(x.bal)}</small></span><span class="amt" style="color:${x.amt<0?'var(--coral)':'var(--em)'}">${x.amt<0?'−':'+'}${fmt(Math.abs(x.amt))}</span>${x.id?`<button class="x" data-a="delExp" data-id="${esc(x.id)}" aria-label="Borrar">×</button>`:''}</div>`).join('')}
    <div class="item"><span class="t">Saldo inicial<small>${fd(parseISO(S.wallet.fecha))}</small></span><span class="amt">${fmt(S.wallet.monto)}</span></div></div>
-  ${rows.length>6?`<button class="btn ghost sm" data-a="ledgerAll" style="margin-top:8px">${ledgerAll?'Ver menos':'Ver todos ('+rows.length+')'}</button>`:''}</section>`}
+  ${rows.length>3?`<button class="btn ghost sm" data-a="ledgerAll" style="margin-top:8px">${ledgerAll?'Ver menos':'Ver todos ('+rows.length+')'}</button>`:''}</section>`}
 function balanceCard(C){
   const ext=sum(C.exP.map(e=>e.amount)),inT=C.ingresos+ext;
   const fij=sum(C.ob.filter(o=>o.kind==='fijo').map(o=>o.amount)),cuo=sum(C.ob.filter(o=>o.kind==='deuda').map(o=>o.amount));
@@ -686,8 +706,18 @@ const A={
  editCap:d=>{const x=byId(S.caps,d.id);form('Presupuesto esencial',F.cap,x,o=>need(o,'amount')||(upsert(S.caps,o),null),()=>S.caps=S.caps.filter(z=>z!==x))},
  editExp:d=>{const x=byId(S.exp,d.id);form('Editar gasto',F.exp,{...x,card:x.card?'1':''},o=>need(o,'amount')||(o.card=!!o.card,upsert(S.exp,o),null),()=>S.exp=S.exp.filter(z=>z!==x))},
  delExp:d=>{const x=byId(S.exp,d.id);S.exp=S.exp.filter(z=>z!==x);save();render();toast('Gasto eliminado','Deshacer',()=>{S.exp.push(x);save();render()})},
- pay:d=>togglePay(d.kind,d.id,d.date),
+ pay:d=>{if(!M.hidden)closeM();togglePay(d.kind,d.id,d.date)},
  ledgerAll:()=>{ledgerAll=!ledgerAll;render()},
+ winFijos:()=>{const C=calc(),V=ventanas(C);
+   sheet(`<h3>Gastos fijos</h3>${V.pend.length?`<p class="mute" style="margin:-6px 0 6px">Por pagar hasta el sueldo (${fd(C.next)})</p><div class="list">${V.pend.map(o=>`<div class="item"><span class="t">${esc(o.x.name)}<small>${fd(o.date)}${o.st==='vencido'?' · vencido':''}</small></span><span class="amt">${fmt(o.amount)}</span>${statusBtn(o)}</div>`).join('')}</div><div class="l2" style="margin:10px 0 18px;font-weight:600"><span>Total por pagar</span><span class="amt">${fmt(V.fij)}</span></div>`:'<p class="mute">No tienes fijos pendientes hasta el sueldo.</p>'}
+   <p class="mute" style="margin:0 0 6px">Todos tus gastos fijos del mes</p><div class="list">${S.bills.slice().sort((a,b)=>a.day-b.day).map(b=>`<div class="item"><span class="t">${esc(b.name)}<small>día ${b.day}</small></span><span class="amt">${fmt(b.amount)}</span></div>`).join('')}${S.debts.filter(d=>(+d.paidCount||0)<(+d.total||0)).map(d=>`<div class="item"><span class="t">${esc(d.name)}<small>cuota · día ${d.day}</small></span><span class="amt">${fmt(d.amount)}</span></div>`).join('')}</div>
+   <div class="l2" style="margin-top:10px;font-weight:600"><span>Total del mes</span><span class="amt">${fmt(V.mes)}</span></div>
+   <div class="acts"><a class="btn ghost" href="#plan" data-a="close" style="text-decoration:none;display:grid;place-items:center">Editar en Plan</a><button class="btn" data-a="close">Cerrar</button></div>`)},
+ winSaldo:()=>{const C=calc(),V=ventanas(C);
+   sheet(`<h3>${V.libre<0?'Te falta':'Te queda'}</h3><div class="formula"><div><span>${V.baseL}</span><b>${fmt(V.base)}</b></div><div><span>− ${V.fijL}</span><span>${fmt(V.fij)}</span></div>
+   <div class="tot"><span>= ${V.libre<0?'Te falta':'Te queda'}</span><b style="color:${V.libre<0?'var(--coral)':'var(--em)'}">${fmt(Math.abs(V.libre))}</b></div></div>
+   <p class="mute" style="font-size:14px">${V.real?'Es lo que tienes hoy menos lo que todavía debes pagar antes del sueldo. Cada gasto que anotas en la libreta lo baja; cada fijo que pagas sale de los dos lados.':'Todavía no empiezas la libreta, por eso se calcula con tu sueldo. Pon tu saldo en "Mi libreta" para verlo con tu plata real.'}</p>
+   <div class="acts"><button class="btn" data-a="close">Cerrar</button></div>`)},
  walletSet:()=>form('Corregir saldo',[{k:'m',l:'¿Cuánto tienes ahora (cuenta + efectivo)?',t:'money'}],{m:''},o=>{setWallet(o.m)},null,()=>'La libreta parte de nuevo desde este monto. Tus gastos anotados no se borran.'),
  cardCfg:()=>{const nm=new Date();nm.setDate(1);nm.setMonth(nm.getMonth()+1);const c=S.card||{nombre:'CMR Falabella',inicio:iso(nm).slice(0,7)};
    form('Mi tarjeta de crédito',[{k:'nombre',l:'Nombre',t:'text',ph:'CMR Falabella'},{k:'cupo',l:'Cupo total',t:'money'},{k:'deuda',l:'Deuda actual (lo utilizado hoy)',t:'money'},{k:'tasa',l:'Tasa de interés mensual %',t:'text',ph:'2,95',hint:'Sale en tu estado de cuenta. Si no la sabes, deja 2,95.'},{k:'pago',l:'Cuánto pagas al mes',t:'money'},{k:'dia',l:'Día de vencimiento del pago',t:'num'},{k:'topeIni',l:'Tope de uso de la tarjeta este mes',t:'money',hint:'Lo que te permites volver a gastar con la tarjeta. Ej.: si pagas 350.000, empieza con 325.000.'},{k:'bajada',l:'Bajar el tope cada mes en',t:'money',hint:'Recomendado: 25.000. Así cada mes la usas un poco menos.'},{k:'inicio',l:'El plan parte en',t:'select',o:[0,1,2].map(k=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+k);return[iso(d).slice(0,7),MESL[d.getMonth()]+' '+d.getFullYear()]})}],
@@ -728,9 +758,11 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.rule!=null){S.set.rule[+t.dataset.rule]=parseInt(t.value)||0;save();render()}});
 
 /* ============ arranque ============ */
+const OPEN=new Set();document.addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.fold')){const k=d.querySelector('summary span')?.textContent;d.open?OPEN.add(k):OPEN.delete(k)}},true);
 function render(){const v=V[location.hash.slice(1)]?location.hash.slice(1):'hoy',C=calc();
   $('#per').textContent=S.incomes.length?`Período ${fd(C.start)} – ${fd(addD(C.next,-1))}`:'Sin sueldo configurado';
   $('#main').innerHTML=V[v](C);
+  document.querySelectorAll('details.fold').forEach(d=>{if(OPEN.has(d.querySelector('summary span')?.textContent))d.open=true});
   document.querySelectorAll('.tabs a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')})}
 window.addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 setInterval(()=>{if(M.hidden&&!document.activeElement?.matches('input,select,textarea'))render()},60000);
