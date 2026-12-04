@@ -145,6 +145,8 @@ textarea{min-height:140px;font-size:13px;font-family:ui-monospace,monospace}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:#7fe0bf;font:600 15px Inter,sans-serif;min-height:40px;cursor:pointer}
 .empty{text-align:center;padding:10px 0}
+.avb{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:12px 16px;border:0;border-radius:14px;background:var(--amberS);color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer;text-align:left}
+.avb.bad{background:var(--coralS)}.avb .avg{font-weight:600;color:var(--amber);white-space:nowrap}.avb.bad .avg{color:var(--coral)}
 .pan2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .pan{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column}
 .pan h3{font-size:16px;margin:0 0 6px}
@@ -356,7 +358,10 @@ function alerts(C){const A=[];
   if(C.wait){}
   else if(C.rem<0)A.push(['bad',`Tus compromisos del período superan lo que entra por <b>${fmt(-C.rem)}</b>. Revisa el Plan o registra un ingreso extra.`,'']);
   else if(C.status==='rojo'){const t=tomorrow(C,0);A.push(['bad',`Hoy te pasaste de la dosis por <b>${fmt(C.spentToday-C.dose)}</b>. No pasa nada: ${t==null?'mañana cobras.':'mañana tu dosis se ajusta a <b>'+fmt(Math.max(0,t))+'</b>.'}`,''])}
-  return A.map(([c,t,b])=>`<div class="alert ${c}"><p>${t}</p>${b}</div>`).join('')}
+  return A}
+const alertsHTML=A=>A.map(([c,t,b])=>`<div class="alert ${c}"><p>${t}</p>${b}</div>`).join('');
+function avisosBar(C){const A=alerts(C);if(!A.length)return'';const bad=A.some(a=>a[0]==='bad'),pend=upcoming(3),tot=sum(pend.map(o=>+o.x.amount))+sum(C.ob.filter(o=>o.st==='vencido').map(o=>o.amount));
+  return`<button class="avb ${bad?'bad':''}" data-a="avisos"><span><b>${A.length} ${A.length===1?'aviso':'avisos'}</b>${tot?` · ${fmt(tot)} por pagar pronto`:''}</span><span class="avg">Ver</span></button>`}
 function pillbox(C){let h='';for(let d=new Date(C.start);d<C.next;d=addD(d,1)){const k=iso(d),dd=C.days[k];let c='';
     if(d<C.simStart)c='none';else if(+d===+C.today)c='hoy '+(C.status==='rojo'?'over':C.spentToday>0?'ok':'');else if(dd)c=dd.s>dd.dose+.5?'over':'ok';
     h+=`<span class="${c}" title="${fd(d)}">${d.getDate()}</span>`}
@@ -379,7 +384,7 @@ function vHoy(C){
   </section>`}
   ${dosVentanas(C)}
   ${libreta(C)}
-  ${alerts(C)}
+  ${avisosBar(C)}
   <div class="tiles">
     <div class="tile"><small class="mute">Próximo sueldo</small><div class="num">${C.left} ${C.left===1?'día':'días'}</div><small class="mute">${DOW[C.next.getDay()]} ${fd(C.next)}</small></div>
     <div class="tile"><small class="mute">Próximo gasto fijo</small><div class="num">${nx?fmt(nx.x.amount):'—'}</div><small class="mute">${nx?esc(nx.x.name)+' · '+fd(nx.date):'Nada por vencer'}</small></div>
@@ -738,6 +743,7 @@ const A={
  delExp:d=>{const x=byId(S.exp,d.id);S.exp=S.exp.filter(z=>z!==x);save();render();toast('Gasto eliminado','Deshacer',()=>{S.exp.push(x);save();render()})},
  pay:d=>{if(!M.hidden)closeM();togglePay(d.kind,d.id,d.date)},
  ledgerAll:()=>{ledgerAll=!ledgerAll;render()},
+ avisos:()=>{const C=calc();sheet(`<h3>Avisos</h3><div style="display:grid;gap:8px">${alertsHTML(alerts(C))||'<p class="mute">Sin avisos.</p>'}</div><div class="acts"><button class="btn" data-a="close">Cerrar</button></div>`)},
  winFijos:()=>{const C=calc(),V=ventanas(C);
    sheet(`<h3>Gastos fijos</h3>${V.pend.length?`<p class="mute" style="margin:-6px 0 6px">Por pagar hasta el sueldo (${fd(C.next)})</p><div class="list">${V.pend.map(o=>`<div class="item"><span class="t">${esc(o.x.name)}<small>${fd(o.date)}${o.st==='vencido'?' · vencido':''}</small></span><span class="amt">${fmt(o.amount)}</span>${statusBtn(o)}</div>`).join('')}</div><div class="l2" style="margin:10px 0 18px;font-weight:600"><span>Total por pagar</span><span class="amt">${fmt(V.fij)}</span></div>`:'<p class="mute">No tienes fijos pendientes hasta el sueldo.</p>'}
    <p class="mute" style="margin:0 0 6px">Todos tus gastos fijos del mes</p><div class="list">${S.bills.slice().sort((a,b)=>a.day-b.day).map(b=>`<div class="item"><span class="t">${esc(b.name)}<small>día ${b.day}</small></span><span class="amt">${fmt(b.amount)}</span></div>`).join('')}${S.debts.filter(d=>(+d.paidCount||0)<(+d.total||0)).map(d=>`<div class="item"><span class="t">${esc(d.name)}<small>cuota · día ${d.day}</small></span><span class="amt">${fmt(d.amount)}</span></div>`).join('')}</div>
