@@ -145,6 +145,17 @@ textarea{min-height:140px;font-size:13px;font-family:ui-monospace,monospace}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:#7fe0bf;font:600 15px Inter,sans-serif;min-height:40px;cursor:pointer}
 .empty{text-align:center;padding:10px 0}
+.pan2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pan{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column}
+.pan h3{font-size:16px;margin:0 0 6px}
+.pl{max-height:210px;overflow-y:auto;flex:1}
+.pr{display:flex;justify-content:space-between;gap:6px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
+.pr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pr b{flex:none;font-weight:600;white-space:nowrap}
+.pr i{font-style:normal;font-size:11px;color:var(--em);margin-left:4px}.pr.ok span{color:var(--mute)}
+.pan .pt{display:flex;justify-content:space-between;gap:6px;font-size:14px;padding-top:8px;margin-top:4px;border-top:2px solid var(--line)}.pan .pt b{white-space:nowrap}
+.ps{margin-top:8px;background:var(--emS);border-radius:12px;padding:8px 10px;display:grid}.ps small{font-size:12px;color:var(--mute)}.ps b{font:700 clamp(18px,5.4vw,24px) "Space Grotesk",sans-serif;color:var(--em);white-space:nowrap}
+.ps.neg{background:var(--coralS)}.ps.neg b{color:var(--coral)}
+.lnk{background:none;border:0;color:var(--em);font:600 13px Inter,sans-serif;padding:8px 0 0;text-align:left;cursor:pointer;min-height:32px}
 .win2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .win{display:grid;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:18px;padding:16px;cursor:pointer;font:inherit;min-height:120px;align-content:center}
 .win small{color:var(--mute);font-size:13px}.win b{font-size:clamp(22px,6.4vw,30px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -386,10 +397,21 @@ function sueldoMes(){return sum(S.incomes.map(x=>x.freq==='mensual'?+x.amount:x.
 function ventanas(C){const g=ledger(),pend=C.ob.filter(o=>!o.paid),pendT=sum(pend.map(o=>o.amount)),mes=fijosMes();
   return g?{base:g.bal,baseL:'Saldo en la libreta',fij:pendT,fijL:'Fijos por pagar hasta el sueldo',libre:g.bal-pendT,pend,mes,real:true}
           :{base:sueldoMes(),baseL:'Sueldo del mes',fij:mes,fijL:'Gastos fijos del mes',libre:sueldoMes()-mes,pend,mes,real:false}}
-function dosVentanas(C){const V=ventanas(C);
-  return`<div class="win2">
-   <button class="win" data-a="winFijos"><small>Gastos fijos</small><b class="num">${fmt(V.real?V.fij:V.mes)}</b><small>${V.real?(V.pend.length?`${V.pend.length} por pagar hasta el sueldo`:'Todo pagado'):`${S.bills.length+S.debts.length} gastos al mes`}</small></button>
-   <button class="win ${V.libre<0?'neg':'pos'}" data-a="winSaldo"><small>${V.libre<0?'Te falta':'Te queda'}</small><b class="num">${fmt(Math.abs(V.libre))}</b><small>${V.real?'saldo menos fijos por pagar':'sueldo menos gastos fijos'}</small></button></div>`}
+function dosVentanas(C){
+  const paid=new Set(C.ob.filter(o=>o.paid).map(o=>o.x.id));
+  const F=S.bills.slice().sort((a,b)=>a.day-b.day).map(b=>({n:b.name,a:+b.amount,d:'día '+b.day,p:paid.has(b.id)}))
+    .concat(S.debts.filter(d=>(+d.paidCount||0)<(+d.total||0)).map(d=>({n:d.name,a:+d.amount,d:'cuota · día '+d.day,p:paid.has(d.id)})));
+  const fT=sum(F.map(x=>x.a));
+  const I=S.incomes.map(x=>({n:x.name||'Sueldo',a:x.freq==='mensual'?+x.amount:x.freq==='quincenal'?x.amount*2:Math.round(x.amount*52/12)}))
+    .concat(C.exP.map(e=>({n:e.name,a:+e.amount})));
+  const iT=sum(I.map(x=>x.a)),saldo=iT-fT;
+  const row=x=>`<div class="pr${x.p?' ok':''}"><span>${esc(x.n)}${x.p?'<i>pagado</i>':''}</span><b>${fmt(x.a)}</b></div>`;
+  return`<div class="pan2">
+  <section class="pan"><h3>Gastos fijos</h3><div class="pl">${F.length?F.map(row).join(''):'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
+   <div class="pt"><span>Total</span><b>${fmt(fT)}</b></div><button class="lnk" data-a="billsTable">Agregar o editar</button></section>
+  <section class="pan"><h3>Saldo</h3><div class="pl">${I.map(row).join('')}</div>
+   <div class="pt"><span>Ingresos</span><b>${fmt(iT)}</b></div><div class="pt" style="border:0;padding-top:2px"><span>− Gastos fijos</span><b>${fmt(fT)}</b></div>
+   <div class="ps ${saldo<0?'neg':''}"><small>${saldo<0?'Te falta':'Te queda'}</small><b>${fmt(Math.abs(saldo))}</b></div></section></div>`}
 /* ===== Libreta: saldo a la vista ===== */
 const GUESS=[['super',/super|lider|líder|jumbo|tottus|unimarc|santa isabel|feria|pan |panader|verdur|carne/],['transp',/metro|micro|bip|uber(?! eats)|didi|taxi|colectivo|peaje|pasaje/],['comb',/bencina|combustible|copec|shell|petrobras|aramco/],['farm',/farmacia|remedio|cruz verde|ahumada|salcobrand|medicam/],['delivery',/rappi|pedidos ?ya|uber eats|delivery/],['cafe',/cafe|café|snack|bebida|helado|dulce/],['comida',/almuerzo|completo|sushi|restor|restaurant|comida|once/],['hogar',/ferreter|sodimac|easy|limpieza|hogar/],['salidas',/cine|salida|cerveza|bar /]];
 const guessCat=t=>{t=' '+String(t).toLowerCase()+' ';for(const [c,r] of GUESS)if(r.test(t))return c;return'otro'};
