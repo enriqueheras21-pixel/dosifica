@@ -691,27 +691,17 @@ function billsTable(){
   };draw()}
 function quick(){const C=calc();
   sheet(`<h3>Nuevo gasto</h3><input id="qa" class="amtin" inputmode="decimal" enterkeyhint="done" autofocus placeholder="${fmt(0)}" autocomplete="off" aria-label="Monto"><p id="qaP" class="mute" style="text-align:center;margin:8px 0 0;font-size:15px"></p>
-  <label class="sw"><input type="checkbox" id="qaC"><span class="tr" aria-hidden="true"></span><span>Pagar en cuotas (tarjeta de crédito)</span></label>
   ${S.card?`<label class="sw"><input type="checkbox" id="qaT"><span class="tr" aria-hidden="true"></span><span>Pagué con ${esc(S.card.nombre||'la tarjeta')}</span></label>`:''}
-  <div id="qaCB" hidden><div class="row2"><label class="fl">Número de cuotas<input id="qaCN" inputmode="numeric" value="3"></label><label class="fl">Día de pago<input id="qaCD" inputmode="numeric" value="${esc(S.set.cardDay||5)}"></label></div></div>
   <div class="qcs">${CATS.map(c=>`<button class="qc ${c[2]}" data-c="${c[0]}">${c[1]}</button>`).join('')}</div>
   <div class="row2" style="margin-top:12px"><input id="qaN" placeholder="Nota (opcional)" aria-label="Nota"><input id="qaD" type="date" value="${iso(new Date())}" aria-label="Fecha"></div>
   <p class="mute" style="font-size:13px;margin:10px 0 0">Escribe el monto y toca la categoría: queda guardado. Verde = esencial, ámbar = prescindible.</p>`);
   const a=$('#qa');a.focus();setTimeout(()=>a.focus(),80);
-  const cu=$('#qaC'),k=10**dec();
-  const plan=()=>{const n=parseInt($('#qaCN').value)||0,d=parseInt($('#qaCD').value)||0,f=parseISO($('#qaD').value||iso(new Date())),st=new Date(f.getFullYear(),f.getMonth()+1,1);return{n,d,st,cuota:n?Math.round(pm(a.value)/n*k)/k:0}};
-  const pv=()=>{const x=pm(a.value);let h='';
-    if(cu.checked){const P=plan();h=x&&P.n>=2?`No se descuenta de tu dosis de hoy. Se agendan <b>${P.n} cuotas de ${fmt(P.cuota)}</b> desde el ${Math.min(Math.max(P.d,1),31)} de ${MESL[P.st.getMonth()].toLowerCase()}.`:'Indica el monto y al menos 2 cuotas.'}
-    else h=x&&S.incomes.length?impact(C,x):S.incomes.length?`Dosis disponible hoy: <b>${fmt(Math.max(0,C.dose-C.spentToday))}</b>`:'';
-    $('#qaP').innerHTML=h};
-  a.oninput=pv;cu.onchange=()=>{$('#qaCB').hidden=!cu.checked;pv()};$('#qaCN').oninput=pv;$('#qaCD').oninput=pv;$('#qaD').onchange=pv;pv();
+  const pv=()=>{const x=pm(a.value);
+    $('#qaP').innerHTML=x&&S.incomes.length?impact(C,x):S.incomes.length?`Dosis disponible hoy: <b>${fmt(Math.max(0,C.dose-C.spentToday))}</b>`:''};
+  a.oninput=pv;$('#qaD').onchange=pv;pv();
   const bad=el=>{el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');el.focus();setTimeout(()=>el.classList.remove('shake'),700)};
   M.querySelectorAll('.qc').forEach(b=>b.onclick=()=>{const x=pm(a.value);if(!x)return bad(a);
     const cat=b.dataset.c,note=$('#qaN').value.trim(),date=$('#qaD').value||iso(new Date());
-    if(cu.checked){const P=plan();if(P.n<2||P.n>60)return bad($('#qaCN'));if(P.d<1||P.d>31)return bad($('#qaCD'));
-      const dbt={id:uid(),name:(note||CAT[cat].n)+' (en cuotas)',amount:P.cuota,day:P.d,total:P.n,paidCount:0,start:iso(P.st).slice(0,7),cat,compra:{monto:x,fecha:date}};
-      S.debts.push(dbt);save();closeM();render();
-      return toast(`${P.n} cuotas de ${fmt(P.cuota)} agendadas`,'Deshacer',()=>{S.debts=S.debts.filter(z=>z!==dbt);save();render()})}
     const e={id:uid(),amount:x,cat,date,note,ts:Date.now()};if($('#qaT')?.checked)e.card=true;S.exp.push(e);save();closeM();render();
     toast(`${CAT[cat].n}: ${fmt(x)}`,'Deshacer',()=>{S.exp=S.exp.filter(z=>z!==e);save();render()})})}
 function copyText(t){try{navigator.clipboard.writeText(t).then(()=>toast('Copiado'),()=>fallbackCopy())}catch(e){fallbackCopy()}}
@@ -829,7 +819,11 @@ function render(){const v=V[location.hash.slice(1)]?location.hash.slice(1):'hoy'
   document.querySelectorAll('.tabs a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')})}
 window.addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 setInterval(()=>{if(M.hidden&&!document.activeElement?.matches('input,select,textarea'))render()},60000);
-load();save();render();
+load();
+/* Enrique no compra en cuotas: se quitan una sola vez las "compras en cuotas" que quedaron registradas */
+let quitadas=[];if(!S.set.sinCuotas){quitadas=S.debts.filter(d=>d.compra||/\(en cuotas\)\s*$/i.test(d.name||''));S.debts=S.debts.filter(d=>!quitadas.includes(d));S.set.sinCuotas=true}
+save();render();
+if(quitadas.length)toast(`Quité ${quitadas.length===1?'1 compra':quitadas.length+' compras'} en cuotas`,'Deshacer',()=>{S.debts.push(...quitadas);save();render()});
 /* PWA: funciona sin internet y pide almacenamiento persistente */
 if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
