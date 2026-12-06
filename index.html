@@ -160,11 +160,13 @@ textarea{min-height:140px;font-size:13px;font-family:ui-monospace,monospace}
 .ps.neg{background:var(--coralS)}.ps.neg b{color:var(--coral)}
 .ph{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.ph .lnk{padding:0;min-height:28px}
 .pr{font-size:14px!important}
-.pf{width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;text-align:left;align-items:center;min-height:38px}
+.pf{display:flex;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:500 16px Inter,sans-serif;cursor:pointer;text-align:left;align-items:center;min-height:60px;padding:8px 2px}
+.pf span{flex:1;min-width:0}.pf span small{display:block;font-size:13px;color:var(--mute);font-weight:400}.pf b{flex:none;font:600 17px "Space Grotesk",sans-serif;white-space:nowrap}
+.okr span,.okr b{color:var(--mute);text-decoration:line-through}
 .pf:disabled{cursor:default;opacity:.7}
-.pf .ck{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);margin-right:2px;position:relative}
-.pf.ok .ck{background:var(--em);border-color:var(--em)}.pf.ok .ck::after{content:"";position:absolute;left:5px;top:1px;width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.pf.ok span,.pf.ok b{color:var(--mute);text-decoration:line-through}
+.pf .ck{flex:none;width:30px;height:30px;border-radius:50%;border:2.5px solid var(--mute);position:relative}
+.pf.ok .ck{background:var(--em);border-color:var(--em)}.pf.ok .ck::after{content:"";position:absolute;left:9px;top:3px;width:7px;height:14px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pf.ok span,.pf.ok b{color:var(--mute)}.pf.ok b{text-decoration:line-through}.pf.ok span small{color:var(--em);font-weight:600}
 .pbig{margin-top:10px;border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:2px}
 .pbig small{font-size:13px;color:var(--mute)}
 .pbig b{font:700 clamp(22px,6.6vw,30px)/1.1 "Space Grotesk",sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -427,17 +429,18 @@ function dosVentanas(C){
   const I=S.incomes.map(x=>({n:x.name||'Sueldo',a:x.freq==='mensual'?+x.amount:x.freq==='quincenal'?x.amount*2:Math.round(x.amount*52/12)}))
     .concat(C.exP.map(e=>({n:e.name,a:+e.amount})));
   const iT=sum(I.map(x=>x.a)),saldo=iT-fT;
-  const frow=f=>`<button class="pr pf${f.p?' ok':''}" ${f.o?`data-a="pay" data-kind="${f.k}" data-id="${esc(f.x.id)}" data-date="${iso(f.o.date)}"`:'disabled'} aria-pressed="${f.p}" aria-label="${esc(f.x.name)}: ${f.p?'pagado, tocar para desmarcar':'tocar para marcar como pagado'}"><i class="ck" aria-hidden="true"></i><span>${esc(f.x.name)}</span><b>${fmt(f.x.amount)}</b></button>`;
+  const frow=f=>`<button class="pf${f.p?' ok':''}" ${f.o?`data-a="pay" data-kind="${f.k}" data-id="${esc(f.x.id)}" data-date="${iso(f.o.date)}"`:'disabled'} aria-pressed="${f.p}" aria-label="${esc(f.x.name)}: ${f.p?'pagado, tocar para desmarcar':'tocar para marcar como pagado'}"><i class="ck" aria-hidden="true"></i><span>${esc(f.x.name)}<small>${f.p?'Pagado':f.o?(f.o.date<C.today?'Venció el '+fd(f.o.date):'Vence el '+fd(f.o.date)):''}</small></span><b>${fmt(f.x.amount)}</b></button>`;
   const irow=x=>`<div class="pr"><span>${esc(x.n)}</span><b>${fmt(x.a)}</b></div>`;
   return`<div class="pan2">
-  <section class="pan"><div class="ph"><h3>Gastos fijos</h3><button class="lnk" data-a="billsTable" aria-label="Agregar o editar gastos fijos">Editar</button></div>
-   <small class="mute" style="font-size:12px;margin-bottom:2px">Toca para marcar pagado</small>
-   <div class="pl">${F.length?F.map(frow).join(''):'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
-   <div class="pbig"><small>Total gastos</small><b>${fmt(fT)}</b><small>${nP} de ${F.length} pagados · faltan ${fmt(fT-pagT)}</small></div></section>
+  <section class="pan"><h3>Gastos fijos</h3><div class="pl">${F.map(f=>`<div class="pr${f.p?' okr':''}"><span>${esc(f.x.name)}</span><b>${fmt(f.x.amount)}</b></div>`).join('')||'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
+   <div class="pbig"><small>Total gastos</small><b>${fmt(fT)}</b><small>${nP} de ${F.length} pagados</small></div></section>
   <section class="pan"><h3>Saldo</h3><div class="pl">${I.map(irow).join('')}</div>
    <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div>
    <div class="pbig sal ${saldo<0?'neg':''}"><small>Saldo</small><b>${saldo<0?'−':''}${fmt(Math.abs(saldo))}</b><small>&nbsp;</small></div></section></div>
-  ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta como gasto: ni aquí ni en la dosis.</small>`:''}`}
+  ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta como gasto: ni aquí ni en la dosis.</small>`:''}
+  ${F.length?`<section class="card chk"><div class="sh"><h2>Marca lo que vas pagando</h2><button class="lnk" data-a="billsTable">Editar</button></div>
+   <div class="list">${F.map(frow).join('')}</div>
+   <div class="l2" style="margin-top:10px"><span class="mute">${nP} de ${F.length} pagados</span><b class="amt">Faltan ${fmt(fT-pagT)}</b></div></section>`:''}`}
 /* ===== Libreta: saldo a la vista ===== */
 const GUESS=[['super',/super|lider|líder|jumbo|tottus|unimarc|santa isabel|feria|pan |panader|verdur|carne/],['transp',/metro|micro|bip|uber(?! eats)|didi|taxi|colectivo|peaje|pasaje/],['comb',/bencina|combustible|copec|shell|petrobras|aramco/],['farm',/farmacia|remedio|cruz verde|ahumada|salcobrand|medicam/],['delivery',/rappi|pedidos ?ya|uber eats|delivery/],['cafe',/cafe|café|snack|bebida|helado|dulce/],['comida',/almuerzo|completo|sushi|restor|restaurant|comida|once/],['hogar',/ferreter|sodimac|easy|limpieza|hogar/],['salidas',/cine|salida|cerveza|bar /]];
 const guessCat=t=>{t=' '+String(t).toLowerCase()+' ';for(const [c,r] of GUESS)if(r.test(t))return c;return'otro'};
