@@ -674,12 +674,14 @@ function billsTable(){
     <div id="brs">${rows.map(rowH).join('')}</div>
     <button type="button" class="btn ghost" id="addR" style="width:100%;margin-top:8px">+ Agregar casilla en blanco</button>
     <p id="btot" class="mute" style="font-size:15px"></p><p class="err" id="berr"></p>
+    ${S.debts.length?`<h3 style="font-size:17px;margin:14px 0 4px">Compras en cuotas</h3><div class="list">${S.debts.map(d=>`<div class="item"><span class="t">${esc(d.name)}<small>${fmt(d.amount)} al mes · ${(+d.paidCount||0)} de ${d.total} pagadas</small></span><button type="button" class="btn sm ghost danger" data-deldebt="${esc(d.id)}">Eliminar</button></div>`).join('')}</div>`:''}
     <div class="acts"><button class="btn ghost" data-a="close">Cancelar</button><button class="btn" id="bsave">Guardar todo</button></div>`);
     tot();
     $('#brs').addEventListener('input',e=>{const k=e.target.dataset.k,i=+e.target.closest('.brow').dataset.i;if(k){rows[i][k]=e.target.value;tot()}});
     $('#brs').addEventListener('change',e=>{const k=e.target.dataset.k,i=+e.target.closest('.brow').dataset.i;if(k){rows[i][k]=e.target.value;tot()}});
     M.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{rows.splice(+b.dataset.del,1);if(!rows.length)rows.push({name:'',amount:'',day:'',cat:BILLCATS[0]});draw()});
     M.querySelectorAll('.pre').forEach(b=>b.onclick=()=>{const p=PRESETS[+b.dataset.p],r={name:p[0],amount:'',day:'',cat:p[1]};const j=rows.findIndex(blankR);if(j>=0)rows[j]=r;else rows.push(r);draw(j>=0?j:rows.length-1)});
+    M.querySelectorAll('[data-deldebt]').forEach(b=>b.onclick=()=>{const d=S.debts.find(z=>z.id===b.dataset.deldebt);if(!d)return;S.debts=S.debts.filter(z=>z!==d);save();render();draw();toast(d.name+' eliminado','Deshacer',()=>{S.debts.push(d);save();render()})});
     $('#addR').onclick=()=>{rows.push({name:'',amount:'',day:'',cat:'Otro'});draw(rows.length-1)};
     $('#bsave').onclick=()=>{const out=[];for(const r of rows){if(blankR(r))continue;const name=String(r.name||'').trim(),amount=pm(r.amount),day=parseInt(r.day)||0;
         if(!name||!amount||day<1||day>31){$('#berr').textContent=`Revisa "${name||'casilla sin nombre'}": necesita nombre, monto y día de pago (1 a 31).`;return}
