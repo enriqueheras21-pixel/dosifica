@@ -319,7 +319,7 @@ function calc(){
   const libreTotal=(ingresos+extraLibre-obPaid)-obPend-meta+cardFund;
   const aj=S.set.ajuste;let simStart,rem0,usingAj=false;
   if(aj&&parseISO(aj.fecha)>=start&&parseISO(aj.fecha)<=today){usingAj=true;simStart=parseISO(aj.fecha);
-    rem0=(+aj.monto)+cardFund-sum(S.exp.filter(e=>e.card&&parseISO(e.date)>=start&&(e.ts||0)<=aj.ts).map(e=>e.amount))-obPend-sum(ob.filter(o=>o.paid&&o.pts>aj.ts&&!S.viaCard[o.key]).map(o=>o.amount))-meta+sum(exP.filter(e=>e.ts>aj.ts).map(e=>e.libre))}
+    rem0=(+aj.monto)+cardFund-sum(S.exp.filter(e=>e.card&&parseISO(e.date)>=start&&(e.ts||0)<=aj.ts).map(e=>e.amount))-obPend-sum(ob.filter(o=>o.paid&&o.pts>aj.ts).map(o=>o.amount))-meta+sum(exP.filter(e=>e.ts>aj.ts).map(e=>e.libre))}
   else{simStart=ts>start?ts:start;if(simStart>today)simStart=today;rem0=libreTotal}
   const by={},E=S.exp.filter(e=>{const d=parseISO(e.date);return d>=simStart&&d<=today});
   E.forEach(e=>by[e.date]=(by[e.date]||0)+(+e.amount||0));
@@ -362,7 +362,7 @@ function togglePay(kind,id,date,conTarjeta){const list=kind==='deuda'?S.debts:S.
     <div style="display:grid;gap:10px"><button class="btn" id="pgE">Efectivo o débito</button><button class="btn ghost" id="pgT">Con ${esc(tcN())}</button></div>`);
     $('#pgE').onclick=()=>{closeM();togglePay(kind,id,date,false)};$('#pgT').onclick=()=>{closeM();togglePay(kind,id,date,true)};return}
   if(S.paid[k]){delete S.paid[k];delete S.viaCard[k];if(kind==='deuda')x.paidCount=Math.max(0,(+x.paidCount||0)-1);toast('Marcado como pendiente')}
-  else{S.paid[k]=Date.now();if(kind==='deuda')x.paidCount=(+x.paidCount||0)+1;if(conTarjeta){S.viaCard[k]={amount:+x.amount,ts:Date.now(),date:iso(new Date())};toast(x.name+' pagado con '+tcN())}else toast(x.name+' pagado'+(S.wallet?' · se descontó de tu libreta':''))}
+  else{S.paid[k]=Date.now();if(kind==='deuda')x.paidCount=(+x.paidCount||0)+1;if(conTarjeta){S.viaCard[k]={amount:+x.amount,ts:Date.now(),date:iso(new Date())};toast(x.name+' pagado con '+tcN()+(S.wallet?' · se descontó de tu libreta':''))}else toast(x.name+' pagado'+(S.wallet?' · se descontó de tu libreta':''))}
   if(x.card){S.cardPays=(S.cardPays||[]).filter(p=>p.key!==k);if(S.paid[k])S.cardPays.push({key:k,amount:+x.amount,ts:Date.now(),date:iso(new Date()),nota:'Pago mensual'})}
   save();render()}
 const statusBtn=o=>`<button class="st ${o.st}" data-a="pay" data-kind="${o.kind}" data-id="${esc(o.x.id)}" data-date="${iso(o.date)}" aria-label="Cambiar estado">${o.st==='pagado'?'Pagado':o.st==='vencido'?'Vencido · pagar':'Pendiente · pagar'}</button>`;
@@ -462,7 +462,7 @@ function ledger(){const w=S.wallet;if(!w)return null;const f=parseISO(w.fecha),t
   for(let d=addD(f,1);d<=today;d=addD(d,1))S.incomes.forEach(x=>{if(incomeOn(x,d))L.push({ts:+d,date:iso(d),desc:x.name||'Sueldo',amt:+x.amount})});
   S.extras.filter(e=>e.ts>t0).forEach(e=>L.push({ts:e.ts,date:e.date,desc:e.name,amt:+e.amount}));
   S.exp.filter(e=>!e.card&&(e.ts||0)>t0).forEach(e=>L.push({ts:e.ts,date:e.date,desc:e.note||(CAT[e.cat]?.n||'Gasto'),amt:-e.amount,id:e.id}));
-  Object.entries(S.paid).forEach(([k,ts])=>{if(ts<=t0||S.viaCard[k])return;const id=k.split(':')[0],x=S.bills.find(b=>b.id===id)||S.debts.find(b=>b.id===id);if(x)L.push({ts,date:iso(new Date(ts)),desc:'Pago '+x.name.replace(/^Pago /,''),amt:-x.amount})});
+  Object.entries(S.paid).forEach(([k,ts])=>{if(ts<=t0)return;const id=k.split(':')[0],x=S.bills.find(b=>b.id===id)||S.debts.find(b=>b.id===id);if(x)L.push({ts,date:iso(new Date(ts)),desc:'Pago '+x.name.replace(/^Pago /,'')+(S.viaCard[k]?' (con tarjeta de crédito)':''),amt:-x.amount})});
   (S.cardPays||[]).filter(p=>p.ts>t0&&!String(p.key).startsWith('cardpay:')).forEach(p=>L.push({ts:p.ts,date:p.date,desc:p.nota||'Abono tarjeta',amt:-p.amount}));
   L.sort((a,b)=>a.ts-b.ts);let bal=+w.monto;L.forEach(x=>{bal+=x.amt;x.bal=bal});return{L,bal}}
 let ledgerAll=false,verMas=false;
