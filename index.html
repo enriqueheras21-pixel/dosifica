@@ -160,6 +160,11 @@ textarea{min-height:140px;font-size:13px;font-family:ui-monospace,monospace}
 .ps.neg{background:var(--coralS)}.ps.neg b{color:var(--coral)}
 .ph{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.ph .lnk{padding:0;min-height:28px}
 .pr{font-size:14px!important}
+.pf{width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;text-align:left;align-items:center;min-height:38px}
+.pf:disabled{cursor:default;opacity:.7}
+.pf .ck{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);margin-right:2px;position:relative}
+.pf.ok .ck{background:var(--em);border-color:var(--em)}.pf.ok .ck::after{content:"";position:absolute;left:5px;top:1px;width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pf.ok span,.pf.ok b{color:var(--mute);text-decoration:line-through}
 .pbig{margin-top:10px;border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:2px}
 .pbig small{font-size:13px;color:var(--mute)}
 .pbig b{font:700 clamp(22px,6.6vw,30px)/1.1 "Space Grotesk",sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -342,7 +347,7 @@ function upcoming(nd){const t=d0(new Date()),out=[];
 function togglePay(kind,id,date){const list=kind==='deuda'?S.debts:S.bills,x=list.find(z=>z.id===id);if(!x)return;
   const k=id+':'+date.slice(0,7);
   if(S.paid[k]){delete S.paid[k];if(kind==='deuda')x.paidCount=Math.max(0,(+x.paidCount||0)-1);toast('Marcado como pendiente')}
-  else{S.paid[k]=Date.now();if(kind==='deuda')x.paidCount=(+x.paidCount||0)+1;toast(x.name+' pagado')}
+  else{S.paid[k]=Date.now();if(kind==='deuda')x.paidCount=(+x.paidCount||0)+1;toast(x.name+' pagado'+(S.wallet?' · se descontó de tu libreta':''))}
   if(x.card){S.cardPays=(S.cardPays||[]).filter(p=>p.key!==k);if(S.paid[k])S.cardPays.push({key:k,amount:+x.amount,ts:Date.now(),date:iso(new Date()),nota:'Pago mensual'})}
   save();render()}
 const statusBtn=o=>`<button class="st ${o.st}" data-a="pay" data-kind="${o.kind}" data-id="${esc(o.x.id)}" data-date="${iso(o.date)}" aria-label="Cambiar estado">${o.st==='pagado'?'Pagado':o.st==='vencido'?'Vencido · pagar':'Pendiente · pagar'}</button>`;
@@ -412,21 +417,26 @@ function sueldoMes(){return sum(S.incomes.map(x=>x.freq==='mensual'?+x.amount:x.
 function ventanas(C){const g=ledger(),pend=C.ob.filter(o=>!o.paid),pendT=sum(pend.map(o=>o.amount)),mes=fijosMes();
   return g?{base:g.bal,baseL:'Saldo en la libreta',fij:pendT,fijL:'Fijos por pagar hasta el sueldo',libre:g.bal-pendT,pend,mes,real:true}
           :{base:sueldoMes(),baseL:'Sueldo del mes',fij:mes,fijL:'Gastos fijos del mes',libre:sueldoMes()-mes,pend,mes,real:false}}
+function occFor(C,x,kind){const o=C.ob.find(z=>z.x.id===x.id);if(o)return{date:o.date,paid:o.paid};
+  const t=d0(new Date());for(let i=0;i<62;i++){const d=addD(t,i);if(dom(d,x.day)&&started(x,d))return{date:d,paid:!!S.paid[mk(x,d)]}}return null}
 function dosVentanas(C){
-  const paid=new Set(C.ob.filter(o=>o.paid).map(o=>o.x.id));
-  const F=S.bills.filter(b=>!b.card).sort((a,b)=>a.day-b.day).map(b=>({n:b.name,a:+b.amount,d:'día '+b.day,p:paid.has(b.id)}))
-    .concat(S.debts.filter(d=>(+d.paidCount||0)<(+d.total||0)).map(d=>({n:d.name,a:+d.amount,d:'cuota · día '+d.day,p:paid.has(d.id)})));
-  const fT=sum(F.map(x=>x.a));
+  const F=S.bills.filter(b=>!b.card).sort((a,b)=>a.day-b.day).map(b=>({x:b,k:'fijo'}))
+    .concat(S.debts.filter(d=>(+d.paidCount||0)<(+d.total||0)||C.ob.some(o=>o.x.id===d.id&&o.paid)).map(d=>({x:d,k:'deuda'})));
+  F.forEach(f=>{const o=occFor(C,f.x,f.k);f.o=o;f.p=o?o.paid:false});
+  const fT=sum(F.map(f=>+f.x.amount)),pagT=sum(F.filter(f=>f.p).map(f=>+f.x.amount)),nP=F.filter(f=>f.p).length;
   const I=S.incomes.map(x=>({n:x.name||'Sueldo',a:x.freq==='mensual'?+x.amount:x.freq==='quincenal'?x.amount*2:Math.round(x.amount*52/12)}))
     .concat(C.exP.map(e=>({n:e.name,a:+e.amount})));
   const iT=sum(I.map(x=>x.a)),saldo=iT-fT;
-  const row=x=>`<div class="pr${x.p?' ok':''}"><span>${esc(x.n)}${x.p?'<i>pagado</i>':''}</span><b>${fmt(x.a)}</b></div>`;
+  const frow=f=>`<button class="pr pf${f.p?' ok':''}" ${f.o?`data-a="pay" data-kind="${f.k}" data-id="${esc(f.x.id)}" data-date="${iso(f.o.date)}"`:'disabled'} aria-pressed="${f.p}" aria-label="${esc(f.x.name)}: ${f.p?'pagado, tocar para desmarcar':'tocar para marcar como pagado'}"><i class="ck" aria-hidden="true"></i><span>${esc(f.x.name)}</span><b>${fmt(f.x.amount)}</b></button>`;
+  const irow=x=>`<div class="pr"><span>${esc(x.n)}</span><b>${fmt(x.a)}</b></div>`;
   return`<div class="pan2">
-  <section class="pan"><div class="ph"><h3>Gastos fijos</h3><button class="lnk" data-a="billsTable" aria-label="Agregar o editar gastos fijos">Editar</button></div><div class="pl">${F.length?F.map(row).join(''):'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
-   <div class="pbig"><small>Total gastos</small><b>${fmt(fT)}</b></div></section>
-  <section class="pan"><h3>Saldo</h3><div class="pl">${I.map(row).join('')}</div>
+  <section class="pan"><div class="ph"><h3>Gastos fijos</h3><button class="lnk" data-a="billsTable" aria-label="Agregar o editar gastos fijos">Editar</button></div>
+   <small class="mute" style="font-size:12px;margin-bottom:2px">Toca para marcar pagado</small>
+   <div class="pl">${F.length?F.map(frow).join(''):'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
+   <div class="pbig"><small>Total gastos</small><b>${fmt(fT)}</b><small>${nP} de ${F.length} pagados · faltan ${fmt(fT-pagT)}</small></div></section>
+  <section class="pan"><h3>Saldo</h3><div class="pl">${I.map(irow).join('')}</div>
    <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div>
-   <div class="pbig sal ${saldo<0?'neg':''}"><small>Saldo</small><b>${saldo<0?'−':''}${fmt(Math.abs(saldo))}</b></div></section></div>
+   <div class="pbig sal ${saldo<0?'neg':''}"><small>Saldo</small><b>${saldo<0?'−':''}${fmt(Math.abs(saldo))}</b><small>&nbsp;</small></div></section></div>
   ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta como gasto: ni aquí ni en la dosis.</small>`:''}`}
 /* ===== Libreta: saldo a la vista ===== */
 const GUESS=[['super',/super|lider|líder|jumbo|tottus|unimarc|santa isabel|feria|pan |panader|verdur|carne/],['transp',/metro|micro|bip|uber(?! eats)|didi|taxi|colectivo|peaje|pasaje/],['comb',/bencina|combustible|copec|shell|petrobras|aramco/],['farm',/farmacia|remedio|cruz verde|ahumada|salcobrand|medicam/],['delivery',/rappi|pedidos ?ya|uber eats|delivery/],['cafe',/cafe|café|snack|bebida|helado|dulce/],['comida',/almuerzo|completo|sushi|restor|restaurant|comida|once/],['hogar',/ferreter|sodimac|easy|limpieza|hogar/],['salidas',/cine|salida|cerveza|bar /]];
