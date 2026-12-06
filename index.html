@@ -400,7 +400,6 @@ function vHoy(C){
     <div class="tile"><small class="mute">Próximo gasto fijo</small><div class="num">${nx?fmt(nx.x.amount):'—'}</div><small class="mute">${nx?esc(nx.x.name)+' · '+fd(nx.date):'Nada por vencer'}</small></div>
     <div class="tile"><small class="mute">Libre hasta el sueldo</small><div class="num">${W?'—':fmt(C.rem-C.spentToday)}</div><small class="mute">${W?'Se calcula al cobrar':t==null?'Mañana cobras':'Mañana: '+fmt(Math.max(0,t))+'/día'}</small></div>
   </div>
-  ${W?'':fold('Ingresos vs gastos','',balanceCard(C))}
   ${S.card?fold(esc(S.card.nombre||'Mi tarjeta'),fmt(cardDebt()),cardHoy(C)):''}
   ${W?'':`<details class="card fold"><summary><span>Cómo se calcula tu dosis</span><b>${fmt(Math.max(0,C.dose))}/día</b></summary><div class="formula">
     ${C.usingAj?`<div><span>Saldo que informaste (${fd(parseISO(S.set.ajuste.fecha))})</span><b>${fmt(S.set.ajuste.monto)}</b></div><div><span>− Fijos y cuotas aún pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card&&S.set.cardInDose?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}`
@@ -428,14 +427,15 @@ function dosVentanas(C){
   const fT=sum(F.map(f=>+f.x.amount)),pagT=sum(F.filter(f=>f.p).map(f=>+f.x.amount)),nP=F.filter(f=>f.p).length;
   const I=S.incomes.map(x=>({n:x.name||'Sueldo',a:x.freq==='mensual'?+x.amount:x.freq==='quincenal'?x.amount*2:Math.round(x.amount*52/12)}))
     .concat(C.exP.map(e=>({n:e.name,a:+e.amount})));
-  const iT=sum(I.map(x=>x.a)),saldo=iT-fT;
+  const dia=sum(S.exp.filter(e=>{const d=parseISO(e.date);return d>=C.start&&d<=C.today}).map(e=>+e.amount));
+  const iT=sum(I.map(x=>x.a)),saldo=iT-fT-dia;
   const frow=f=>`<button class="pf${f.p?' ok':''}" ${f.o?`data-a="pay" data-kind="${f.k}" data-id="${esc(f.x.id)}" data-date="${iso(f.o.date)}"`:'disabled'} aria-pressed="${f.p}" aria-label="${esc(f.x.name)}: ${f.p?'pagado, tocar para desmarcar':'tocar para marcar como pagado'}"><i class="ck" aria-hidden="true"></i><span>${esc(f.x.name)}<small>${f.p?'Pagado':f.o?(f.o.date<C.today?'Venció el '+fd(f.o.date):'Vence el '+fd(f.o.date)):''}</small></span><b>${fmt(f.x.amount)}</b></button>`;
   const irow=x=>`<div class="pr"><span>${esc(x.n)}</span><b>${fmt(x.a)}</b></div>`;
   return`<div class="pan2">
   <section class="pan"><div class="ph"><h3>Gastos fijos</h3><button class="lnk" data-a="billsTable" aria-label="Agregar o quitar gastos fijos">Editar</button></div><div class="pl">${F.map(f=>`<div class="pr${f.p?' okr':''}"><span>${esc(f.x.name)}</span><b>${fmt(f.x.amount)}</b></div>`).join('')||'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
    <div class="pbig"><small>Total gastos</small><b>${fmt(fT)}</b><small>${nP} de ${F.length} pagados</small></div></section>
   <section class="pan"><h3>Saldo</h3><div class="pl">${I.map(irow).join('')}</div>
-   <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div>
+   <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div><div class="pr"><span>− Día a día</span><b>${fmt(dia)}</b></div>
    <div class="pbig sal ${saldo<0?'neg':''}"><small>Saldo</small><b>${saldo<0?'−':''}${fmt(Math.abs(saldo))}</b><small>&nbsp;</small></div></section></div>
   ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta como gasto: ni aquí ni en la dosis.</small>`:''}
   ${F.length?fold('Marca lo que vas pagando',`Faltan ${fmt(fT-pagT)}`,`<section class="card chk"><div class="sh"><h2>Marca lo que vas pagando</h2><button class="lnk" data-a="billsTable">Editar gastos fijos</button></div>
