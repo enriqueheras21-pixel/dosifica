@@ -148,6 +148,13 @@ textarea{min-height:140px;font-size:13px;font-family:ui-monospace,monospace}
 .avb{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:12px 16px;border:0;border-radius:14px;background:var(--amberS);color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer;text-align:left}
 .avb.bad{background:var(--coralS)}.avb .avg{font-weight:600;color:var(--amber);white-space:nowrap}.avb.bad .avg{color:var(--coral)}
 .vmas{width:100%}
+details.fold.hl{background:var(--em);border-color:var(--em);color:#fff;box-shadow:0 6px 18px rgba(15,157,119,.3)}
+details.fold.hl>summary{color:#fff;min-height:68px}
+details.fold.hl>summary::after{border-color:#fff;width:11px;height:11px;border-width:0 3px 3px 0}
+details.fold.hl .fh{display:block;font:500 13px Inter,sans-serif;opacity:.9;margin-top:2px}
+details.fold.hl[open] .fh{display:none}
+details.fold.hl[open]{background:var(--card);color:var(--ink);border-color:var(--em);box-shadow:none}
+details.fold.hl[open]>summary{color:var(--ink)}details.fold.hl[open]>summary::after{border-color:var(--em)}
 .pan2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .pan{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column}
 .pan h3{font-size:16px;margin:0 0 6px}
@@ -412,7 +419,7 @@ function vHoy(C){
   <div class="list">${recent.length?recent.slice(0,40).map(e=>`<div class="item">${ic(e.cat)}<button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editExp" data-id="${esc(e.id)}">${esc(CAT[e.cat]?.n||e.cat)}<small>${fd(parseISO(e.date))}${e.card?' · con tarjeta':''}${e.note?' · '+esc(e.note):''}</small></button><span class="amt">${fmt(e.amount)}</span><button class="x" data-a="delExp" data-id="${esc(e.id)}" aria-label="Eliminar">×</button></div>`).join(''):'<p class="mute">Aún no registras gastos. Toca el botón + cuando compres algo.</p>'}</div></details></div>`;
 }
 /* ===== Dos ventanas: gastos fijos y saldo ===== */
-const fold=(t,v,html)=>`<details class="card fold"><summary><span>${t}</span><b>${v}</b></summary>${html}</details>`;
+const fold=(t,v,html,c='')=>`<details class="card fold ${c}"><summary><span>${t}${c?'<small class="fh">Toca para abrir y marcar</small>':''}</span><b>${v}</b></summary>${html}</details>`;
 function fijosMes(){return sum(S.bills.map(b=>+b.amount))+sum(S.debts.filter(d=>(+d.paidCount||0)<(+d.total||0)).map(d=>+d.amount))}
 function sueldoMes(){return sum(S.incomes.map(x=>x.freq==='mensual'?+x.amount:x.freq==='quincenal'?x.amount*2:x.amount*52/12))}
 function ventanas(C){const g=ledger(),pend=C.ob.filter(o=>!o.paid),pendT=sum(pend.map(o=>o.amount)),mes=fijosMes();
@@ -440,7 +447,7 @@ function dosVentanas(C){
   ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta como gasto: ni aquí ni en la dosis.</small>`:''}
   ${F.length?fold('Marca lo que vas pagando',`Faltan ${fmt(fT-pagT)}`,`<section class="card chk"><div class="sh"><h2>Marca lo que vas pagando</h2><button class="lnk" data-a="billsTable">Editar gastos fijos</button></div>
    <div class="list">${F.map(frow).join('')}</div>
-   <div class="l2" style="margin-top:10px"><span class="mute">${nP} de ${F.length} pagados</span><b class="amt">Faltan ${fmt(fT-pagT)}</b></div></section>`):''}`}
+   <div class="l2" style="margin-top:10px"><span class="mute">${nP} de ${F.length} pagados</span><b class="amt">Faltan ${fmt(fT-pagT)}</b></div></section>`,'hl'):''}`}
 /* ===== Libreta: saldo a la vista ===== */
 const GUESS=[['super',/super|lider|líder|jumbo|tottus|unimarc|santa isabel|feria|pan |panader|verdur|carne/],['transp',/metro|micro|bip|uber(?! eats)|didi|taxi|colectivo|peaje|pasaje/],['comb',/bencina|combustible|copec|shell|petrobras|aramco/],['farm',/farmacia|remedio|cruz verde|ahumada|salcobrand|medicam/],['delivery',/rappi|pedidos ?ya|uber eats|delivery/],['cafe',/cafe|café|snack|bebida|helado|dulce/],['comida',/almuerzo|completo|sushi|restor|restaurant|comida|once/],['hogar',/ferreter|sodimac|easy|limpieza|hogar/],['salidas',/cine|salida|cerveza|bar /]];
 const guessCat=t=>{t=' '+String(t).toLowerCase()+' ';for(const [c,r] of GUESS)if(r.test(t))return c;return'otro'};
