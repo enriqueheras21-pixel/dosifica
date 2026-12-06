@@ -147,6 +147,7 @@ textarea{min-height:140px;font-size:13px;font-family:ui-monospace,monospace}
 .empty{text-align:center;padding:10px 0}
 .avb{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:12px 16px;border:0;border-radius:14px;background:var(--amberS);color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer;text-align:left}
 .avb.bad{background:var(--coralS)}.avb .avg{font-weight:600;color:var(--amber);white-space:nowrap}.avb.bad .avg{color:var(--coral)}
+.vmas{width:100%}
 .pan2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .pan{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column}
 .pan h3{font-size:16px;margin:0 0 6px}
@@ -385,6 +386,8 @@ function vHoy(C){
   ${dosVentanas(C)}
   ${libreta(C)}
   ${avisosBar(C)}
+  <button class="btn ghost vmas" data-a="verMas">${verMas?'Ver menos':'Ver más'}</button>
+  <div class="mas" style="display:${verMas?'grid':'none'};gap:14px">
   <div class="tiles">
     <div class="tile"><small class="mute">Próximo sueldo</small><div class="num">${C.left} ${C.left===1?'día':'días'}</div><small class="mute">${DOW[C.next.getDay()]} ${fd(C.next)}</small></div>
     <div class="tile"><small class="mute">Próximo gasto fijo</small><div class="num">${nx?fmt(nx.x.amount):'—'}</div><small class="mute">${nx?esc(nx.x.name)+' · '+fd(nx.date):'Nada por vencer'}</small></div>
@@ -400,7 +403,7 @@ function vHoy(C){
     <div><span>${C.mode==='manana'?`(${fmt(C.rem)} − ${fmt(C.carry)} arrastre) ÷ ${C.left} días + arrastre`:`÷ ${C.left} ${C.left===1?'día':'días'} restantes`}</span><b>${fmt(C.dose)}/día</b></div>
   </div><p class="mute" style="margin:12px 0 0;font-size:14px">Tu ritmo promedio: ≈ ${fmt(C.avg)} por día desde ${fd(C.simStart)}. Las compras en cuotas no tocan la dosis: quedan agendadas como cuotas.</p></details>`}
   <details class="card fold"><summary><span>Movimientos del período</span><b>${fmt(sum(recent.map(e=>e.amount)))}</b></summary>
-  <div class="list">${recent.length?recent.slice(0,40).map(e=>`<div class="item">${ic(e.cat)}<button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editExp" data-id="${esc(e.id)}">${esc(CAT[e.cat]?.n||e.cat)}<small>${fd(parseISO(e.date))}${e.card?' · con tarjeta':''}${e.note?' · '+esc(e.note):''}</small></button><span class="amt">${fmt(e.amount)}</span><button class="x" data-a="delExp" data-id="${esc(e.id)}" aria-label="Eliminar">×</button></div>`).join(''):'<p class="mute">Aún no registras gastos. Toca el botón + cuando compres algo.</p>'}</div></details>`;
+  <div class="list">${recent.length?recent.slice(0,40).map(e=>`<div class="item">${ic(e.cat)}<button class="t" style="background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0" data-a="editExp" data-id="${esc(e.id)}">${esc(CAT[e.cat]?.n||e.cat)}<small>${fd(parseISO(e.date))}${e.card?' · con tarjeta':''}${e.note?' · '+esc(e.note):''}</small></button><span class="amt">${fmt(e.amount)}</span><button class="x" data-a="delExp" data-id="${esc(e.id)}" aria-label="Eliminar">×</button></div>`).join(''):'<p class="mute">Aún no registras gastos. Toca el botón + cuando compres algo.</p>'}</div></details></div>`;
 }
 /* ===== Dos ventanas: gastos fijos y saldo ===== */
 const fold=(t,v,html)=>`<details class="card fold"><summary><span>${t}</span><b>${v}</b></summary>${html}</details>`;
@@ -436,7 +439,7 @@ function ledger(){const w=S.wallet;if(!w)return null;const f=parseISO(w.fecha),t
   Object.entries(S.paid).forEach(([k,ts])=>{if(ts<=t0)return;const id=k.split(':')[0],x=S.bills.find(b=>b.id===id)||S.debts.find(b=>b.id===id);if(x)L.push({ts,date:iso(new Date(ts)),desc:'Pago '+x.name.replace(/^Pago /,''),amt:-x.amount})});
   (S.cardPays||[]).filter(p=>p.ts>t0&&!String(p.key).startsWith('cardpay:')).forEach(p=>L.push({ts:p.ts,date:p.date,desc:p.nota||'Abono tarjeta',amt:-p.amount}));
   L.sort((a,b)=>a.ts-b.ts);let bal=+w.monto;L.forEach(x=>{bal+=x.amt;x.bal=bal});return{L,bal}}
-let ledgerAll=false;
+let ledgerAll=false,verMas=false;
 function setWallet(m){const t=iso(new Date());S.wallet={monto:m,fecha:t,ts:Date.now()};S.set.ajuste={monto:m,fecha:t,ts:Date.now()}}
 function libreta(C){const g=ledger();
   if(!g)return`<section class="card"><div class="sh"><h2>Mi libreta</h2></div><p class="mute" style="margin:0 0 10px">Anota tus gastos con una descripción y ve cómo baja tu saldo. Para empezar: ¿cuánto dinero tienes hoy (cuenta + efectivo)?</p>
@@ -743,6 +746,7 @@ const A={
  delExp:d=>{const x=byId(S.exp,d.id);S.exp=S.exp.filter(z=>z!==x);save();render();toast('Gasto eliminado','Deshacer',()=>{S.exp.push(x);save();render()})},
  pay:d=>{if(!M.hidden)closeM();togglePay(d.kind,d.id,d.date)},
  ledgerAll:()=>{ledgerAll=!ledgerAll;render()},
+ verMas:()=>{verMas=!verMas;render();if(verMas)setTimeout(()=>document.querySelector('.mas')?.scrollIntoView({behavior:'smooth',block:'start'}),50)},
  avisos:()=>{const C=calc();sheet(`<h3>Avisos</h3><div style="display:grid;gap:8px">${alertsHTML(alerts(C))||'<p class="mute">Sin avisos.</p>'}</div><div class="acts"><button class="btn" data-a="close">Cerrar</button></div>`)},
  winFijos:()=>{const C=calc(),V=ventanas(C);
    sheet(`<h3>Gastos fijos</h3>${V.pend.length?`<p class="mute" style="margin:-6px 0 6px">Por pagar hasta el sueldo (${fd(C.next)})</p><div class="list">${V.pend.map(o=>`<div class="item"><span class="t">${esc(o.x.name)}<small>${fd(o.date)}${o.st==='vencido'?' · vencido':''}</small></span><span class="amt">${fmt(o.amount)}</span>${statusBtn(o)}</div>`).join('')}</div><div class="l2" style="margin:10px 0 18px;font-weight:600"><span>Total por pagar</span><span class="amt">${fmt(V.fij)}</span></div>`:'<p class="mute">No tienes fijos pendientes hasta el sueldo.</p>'}
