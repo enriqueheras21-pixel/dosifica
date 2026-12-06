@@ -432,7 +432,7 @@ function dosVentanas(C){
   const frow=f=>`<button class="pf${f.p?' ok':''}" ${f.o?`data-a="pay" data-kind="${f.k}" data-id="${esc(f.x.id)}" data-date="${iso(f.o.date)}"`:'disabled'} aria-pressed="${f.p}" aria-label="${esc(f.x.name)}: ${f.p?'pagado, tocar para desmarcar':'tocar para marcar como pagado'}"><i class="ck" aria-hidden="true"></i><span>${esc(f.x.name)}<small>${f.p?'Pagado':f.o?(f.o.date<C.today?'Venció el '+fd(f.o.date):'Vence el '+fd(f.o.date)):''}</small></span><b>${fmt(f.x.amount)}</b></button>`;
   const irow=x=>`<div class="pr"><span>${esc(x.n)}</span><b>${fmt(x.a)}</b></div>`;
   return`<div class="pan2">
-  <section class="pan"><h3>Gastos fijos</h3><div class="pl">${F.map(f=>`<div class="pr${f.p?' okr':''}"><span>${esc(f.x.name)}</span><b>${fmt(f.x.amount)}</b></div>`).join('')||'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
+  <section class="pan"><div class="ph"><h3>Gastos fijos</h3><button class="lnk" data-a="billsTable" aria-label="Agregar o quitar gastos fijos">Editar</button></div><div class="pl">${F.map(f=>`<div class="pr${f.p?' okr':''}"><span>${esc(f.x.name)}</span><b>${fmt(f.x.amount)}</b></div>`).join('')||'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
    <div class="pbig"><small>Total gastos</small><b>${fmt(fT)}</b><small>${nP} de ${F.length} pagados</small></div></section>
   <section class="pan"><h3>Saldo</h3><div class="pl">${I.map(irow).join('')}</div>
    <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div>
