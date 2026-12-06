@@ -392,7 +392,7 @@ function vHoy(C){
   </section>`}
   ${dosVentanas(C)}
   ${libreta(C)}
-  ${avisosBar(C)}
+  ${backupDays()>14&&(S.incomes.length||S.exp.length)?`<div class="alert info"><p>${getBackup()?'Hace '+backupDays()+' días que no guardas':'Aún no guardas'} un respaldo de tus datos.</p><button class="btn sm deep" data-a="backup">Descargar</button></div>`:''}
   <button class="btn ghost vmas" data-a="verMas">${verMas?'Ver menos':'Ver más'}</button>
   <div class="mas" style="display:${verMas?'grid':'none'};gap:14px">
   <div class="tiles">
@@ -438,9 +438,9 @@ function dosVentanas(C){
    <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div>
    <div class="pbig sal ${saldo<0?'neg':''}"><small>Saldo</small><b>${saldo<0?'−':''}${fmt(Math.abs(saldo))}</b><small>&nbsp;</small></div></section></div>
   ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta como gasto: ni aquí ni en la dosis.</small>`:''}
-  ${F.length?`<section class="card chk"><div class="sh"><h2>Marca lo que vas pagando</h2><button class="lnk" data-a="billsTable">Editar</button></div>
+  ${F.length?fold('Marca lo que vas pagando',`Faltan ${fmt(fT-pagT)}`,`<section class="card chk"><div class="sh"><h2>Marca lo que vas pagando</h2><button class="lnk" data-a="billsTable">Editar gastos fijos</button></div>
    <div class="list">${F.map(frow).join('')}</div>
-   <div class="l2" style="margin-top:10px"><span class="mute">${nP} de ${F.length} pagados</span><b class="amt">Faltan ${fmt(fT-pagT)}</b></div></section>`:''}`}
+   <div class="l2" style="margin-top:10px"><span class="mute">${nP} de ${F.length} pagados</span><b class="amt">Faltan ${fmt(fT-pagT)}</b></div></section>`):''}`}
 /* ===== Libreta: saldo a la vista ===== */
 const GUESS=[['super',/super|lider|líder|jumbo|tottus|unimarc|santa isabel|feria|pan |panader|verdur|carne/],['transp',/metro|micro|bip|uber(?! eats)|didi|taxi|colectivo|peaje|pasaje/],['comb',/bencina|combustible|copec|shell|petrobras|aramco/],['farm',/farmacia|remedio|cruz verde|ahumada|salcobrand|medicam/],['delivery',/rappi|pedidos ?ya|uber eats|delivery/],['cafe',/cafe|café|snack|bebida|helado|dulce/],['comida',/almuerzo|completo|sushi|restor|restaurant|comida|once/],['hogar',/ferreter|sodimac|easy|limpieza|hogar/],['salidas',/cine|salida|cerveza|bar /]];
 const guessCat=t=>{t=' '+String(t).toLowerCase()+' ';for(const [c,r] of GUESS)if(r.test(t))return c;return'otro'};
