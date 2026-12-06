@@ -253,7 +253,7 @@ const rel=d=>{const n=diff(d,new Date());return n===0?'hoy':n===1?'mañana':n===
 
 /* ============ datos ============ */
 let S,mem=null;
-function blank(){return{v:1,card:null,cardPays:[],incomes:[],extras:[],bills:[],debts:[],caps:[],exp:[],wish:[],paid:{},set:{cur:'CLP',rule:[50,30,20],mode:'manana',meta:0,trackStart:iso(new Date()),ajuste:null,resist:0,cardDay:5,created:iso(new Date())}}}
+function blank(){return{v:1,card:null,cardPays:[],incomes:[],extras:[],bills:[],debts:[],caps:[],exp:[],wish:[],paid:{},set:{cur:'CLP',rule:[50,30,20],mode:'manana',meta:0,trackStart:iso(new Date()),ajuste:null,resist:0,cardInDose:false,cardDay:5,created:iso(new Date())}}}
 function load(){let r=null;try{r=localStorage.getItem(KEY)}catch(e){r=mem}
   try{const o=r?JSON.parse(r):{};S=Object.assign(blank(),o);S.set=Object.assign(blank().set,o.set||{});S.cardPays=S.cardPays||[]}catch(e){S=blank()}}
 const BKEY='dosifica.lastBackup';let memB=null;
@@ -293,13 +293,13 @@ function calc(){
     if((o.date<start&&paid)||(!paid&&o.date<ts))continue;
     if(kind==='deuda'&&!paid&&(+o.x.paidCount||0)>=(+o.x.total||0))continue;
     ob.push({x:o.x,date:o.date,kind,key:k,paid,pts:S.paid[k]||0,amount:+o.x.amount||0,st:paid?'pagado':o.date<today?'vencido':'pendiente'})}};
-  add(S.bills,'fijo');add(S.debts,'deuda');ob.sort((a,b)=>a.date-b.date);
+  add(S.set.cardInDose?S.bills:S.bills.filter(b=>!b.card),'fijo');add(S.debts,'deuda');ob.sort((a,b)=>a.date-b.date);
   let ingresos=0;for(let d=new Date(start);d<=today;d=addD(d,1))for(const x of S.incomes)if(incomeOn(x,d))ingresos+=+x.amount||0;
   const inP=s=>{const d=parseISO(s);return d>=start&&d<next};
   const exP=S.extras.filter(e=>inP(e.date)),extraLibre=sum(exP.map(e=>e.libre));
   const meta=+S.set.meta||0,obTotal=sum(ob.map(o=>o.amount)),obPend=sum(ob.filter(o=>!o.paid).map(o=>o.amount)),obPaid=obTotal-obPend;
   /* blindado: (ingresos + extras libres − ya pagado) − pendientes del período − meta de ahorro */
-  const cardKey=iso(start).slice(0,7),cardFund=S.card?topeFor(cardKey):0;
+  const cardKey=iso(start).slice(0,7),cardFund=S.card&&S.set.cardInDose?topeFor(cardKey):0;
   const libreTotal=(ingresos+extraLibre-obPaid)-obPend-meta+cardFund;
   const aj=S.set.ajuste;let simStart,rem0,usingAj=false;
   if(aj&&parseISO(aj.fecha)>=start&&parseISO(aj.fecha)<=today){usingAj=true;simStart=parseISO(aj.fecha);
@@ -396,8 +396,8 @@ function vHoy(C){
   ${W?'':fold('Ingresos vs gastos','',balanceCard(C))}
   ${S.card?fold(esc(S.card.nombre||'Mi tarjeta'),fmt(cardDebt()),cardHoy(C)):''}
   ${W?'':`<details class="card fold"><summary><span>Cómo se calcula tu dosis</span><b>${fmt(Math.max(0,C.dose))}/día</b></summary><div class="formula">
-    ${C.usingAj?`<div><span>Saldo que informaste (${fd(parseISO(S.set.ajuste.fecha))})</span><b>${fmt(S.set.ajuste.monto)}</b></div><div><span>− Fijos y cuotas aún pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}`
-    :`<div><span>Ingresos del período</span><b>${fmt(C.ingresos)}</b></div><div><span>+ Extras (parte libre)</span><span>${fmt(C.extraLibre)}</span></div><div><span>− Fijos y cuotas ya pagados</span><span>${fmt(C.obPaid)}</span></div><div><span>− Fijos y cuotas pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}<div class="tot"><span>= Saldo libre del período</span><span>${fmt(C.rem0)}</span></div>`}
+    ${C.usingAj?`<div><span>Saldo que informaste (${fd(parseISO(S.set.ajuste.fecha))})</span><b>${fmt(S.set.ajuste.monto)}</b></div><div><span>− Fijos y cuotas aún pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card&&S.set.cardInDose?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}`
+    :`<div><span>Ingresos del período</span><b>${fmt(C.ingresos)}</b></div><div><span>+ Extras (parte libre)</span><span>${fmt(C.extraLibre)}</span></div><div><span>− Fijos y cuotas ya pagados</span><span>${fmt(C.obPaid)}</span></div><div><span>− Fijos y cuotas pendientes</span><span>${fmt(C.obPend)}</span></div><div><span>− Meta de ahorro</span><span>${fmt(C.meta)}</span></div>${S.card&&S.set.cardInDose?`<div><span>+ Uso permitido de la tarjeta este mes</span><span>${fmt(C.cardFund)}</span></div>`:''}<div class="tot"><span>= Saldo libre del período</span><span>${fmt(C.rem0)}</span></div>`}
     <div><span>− Gastado antes de hoy${C.mode==='alcancia'?' y enviado a la alcancía':''}</span><span>${fmt(C.rem0-C.rem)}</span></div>
     <div class="tot"><span>= Saldo real disponible</span><span>${fmt(C.rem)}</span></div>
     <div><span>${C.mode==='manana'?`(${fmt(C.rem)} − ${fmt(C.carry)} arrastre) ÷ ${C.left} días + arrastre`:`÷ ${C.left} ${C.left===1?'día':'días'} restantes`}</span><b>${fmt(C.dose)}/día</b></div>
@@ -427,7 +427,7 @@ function dosVentanas(C){
   <section class="pan"><h3>Saldo</h3><div class="pl">${I.map(row).join('')}</div>
    <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div>
    <div class="pbig sal ${saldo<0?'neg':''}"><small>Saldo</small><b>${saldo<0?'−':''}${fmt(Math.abs(saldo))}</b></div></section></div>
-  ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta aquí como gasto fijo.</small>`:''}`}
+  ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta como gasto: ni aquí ni en la dosis.</small>`:''}`}
 /* ===== Libreta: saldo a la vista ===== */
 const GUESS=[['super',/super|lider|líder|jumbo|tottus|unimarc|santa isabel|feria|pan |panader|verdur|carne/],['transp',/metro|micro|bip|uber(?! eats)|didi|taxi|colectivo|peaje|pasaje/],['comb',/bencina|combustible|copec|shell|petrobras|aramco/],['farm',/farmacia|remedio|cruz verde|ahumada|salcobrand|medicam/],['delivery',/rappi|pedidos ?ya|uber eats|delivery/],['cafe',/cafe|café|snack|bebida|helado|dulce/],['comida',/almuerzo|completo|sushi|restor|restaurant|comida|once/],['hogar',/ferreter|sodimac|easy|limpieza|hogar/],['salidas',/cine|salida|cerveza|bar /]];
 const guessCat=t=>{t=' '+String(t).toLowerCase()+' ';for(const [c,r] of GUESS)if(r.test(t))return c;return'otro'};
@@ -593,7 +593,7 @@ function vAjustes(C){const r=S.set.rule,months=[...new Set(S.exp.map(e=>e.date.s
    ${opt('alcancia','Alcancía de sobrantes','Lo que no gastas se aparta en una alcancía y no sube tu dosis. Los excesos sí se reparten.')}</section>
   <section class="card"><div class="sh"><h2>Regla para ingresos extra</h2><small class="mute">${sum(r)===100?'Suma 100%':'<span style="color:var(--coral)">Debe sumar 100% (hoy '+sum(r)+'%)</span>'}</small></div>
    <div class="row2" style="grid-template-columns:repeat(3,minmax(0,1fr))">${['Ahorro / deudas','Imprevistos','Gasto libre'].map((n,i)=>`<label class="fl">${n}<input inputmode="numeric" data-rule="${i}" value="${r[i]}"></label>`).join('')}</div></section>
-  <section class="card"><div class="sh"><h2>Tarjeta de crédito</h2></div><label class="fl">Día de pago de la tarjeta<input inputmode="numeric" data-set="cardDay" value="${esc(S.set.cardDay)}"><small>Las compras en cuotas se agendan desde el mes siguiente en este día.</small></label></section>
+  <section class="card"><div class="sh"><h2>Tarjeta de crédito</h2></div><label class="opt"><input type="checkbox" data-chk="cardInDose" ${S.set.cardInDose?'checked':''}><span><b>Descontar el pago de la tarjeta en la dosis</b><p>Apagado: el pago mensual no se resta, porque ese cupo vuelve a quedar para gastar. Encendido: se resta el pago y se suma el tope de uso del plan.</p></span></label><label class="fl">Día de pago de la tarjeta<input inputmode="numeric" data-set="cardDay" value="${esc(S.set.cardDay)}"><small>Las compras en cuotas se agendan desde el mes siguiente en este día.</small></label></section>
   <section class="card"><div class="sh"><h2>Seguimiento</h2></div><label class="fl">Empecé a registrar desde<input type="date" data-set="trackStart" value="${esc(S.set.trackStart)}"><small>Los días anteriores no cuentan para el arrastre.</small></label></section>
   <section class="card"><div class="sh"><h2>Respaldo y reportes</h2></div><div class="acts" style="justify-content:flex-start">
    <button class="btn deep" data-a="backup">Descargar respaldo completo (.json)</button><button class="btn ghost" data-a="import">Restaurar desde respaldo (.json)</button><button class="btn ghost" data-a="export">Ver y copiar respaldo</button></div>
@@ -794,7 +794,8 @@ document.addEventListener('submit',e=>{const f=e.target.closest('form.lb');if(!f
   const ex={id:uid(),amount:m,cat:guessCat(d),date:iso(new Date()),note:d,ts:Date.now()};S.exp.push(ex);save();render();
   toast(`${d||'Gasto'}: −${fmt(m)}`,'Deshacer',()=>{S.exp=S.exp.filter(z=>z!==ex);save();render()})});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.set){S.set[t.dataset.set]=t.value;save();render();toast('Ajuste guardado')}
+  if(t.dataset.chk){S.set[t.dataset.chk]=t.checked;save();render();toast('Ajuste guardado')}
+  else if(t.dataset.set){S.set[t.dataset.set]=t.value;save();render();toast('Ajuste guardado')}
   else if(t.dataset.rule!=null){S.set.rule[+t.dataset.rule]=parseInt(t.value)||0;save();render()}});
 
 /* ============ arranque ============ */
