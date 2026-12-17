@@ -441,15 +441,19 @@ function dosVentanas(C){
   const I=S.incomes.map(x=>({n:x.name||'Sueldo',a:x.freq==='mensual'?+x.amount:x.freq==='quincenal'?x.amount*2:Math.round(x.amount*52/12)}))
     .concat(C.exP.map(e=>({n:e.name,a:+e.amount})));
   const dia=sum(S.exp.filter(e=>{const d=parseISO(e.date);return d>=C.start&&d<=C.today}).map(e=>+e.amount));
-  const iT=sum(I.map(x=>x.a)),saldo=iT-fT-dia;
+  const iT=sum(I.map(x=>x.a)),plan=iT-fT-dia,g=ledger();
+  /* Con libreta: el saldo muestra la REALIDAD (lo que tienes hoy menos los fijos que faltan); el plan queda como referencia */
+  const saldo=g?g.bal-(fT-pagT):plan,dif=g?plan-saldo:0;
   const frow=f=>`<button class="pf${f.p?' ok':''}" ${f.o?`data-a="pay" data-kind="${f.k}" data-id="${esc(f.x.id)}" data-date="${iso(f.o.date)}"`:'disabled'} aria-pressed="${f.p}" aria-label="${esc(f.x.name)}: ${f.p?'pagado, tocar para desmarcar':'tocar para marcar como pagado'}"><i class="ck" aria-hidden="true"></i><span>${esc(f.x.name)}<small>${f.p?(S.viaCard[f.o?mk(f.x,f.o.date):'']?'Pagado con tarjeta':'Pagado'):f.o?(f.o.date<C.today?'Venció el '+fd(f.o.date):'Vence el '+fd(f.o.date)):''}</small></span><b>${fmt(f.x.amount)}</b></button>`;
   const irow=x=>`<div class="pr"><span>${esc(x.n)}</span><b>${fmt(x.a)}</b></div>`;
   return`<div class="pan2">
   <section class="pan"><div class="ph"><h3>Gastos fijos</h3><button class="lnk" data-a="billsTable" aria-label="Agregar o quitar gastos fijos">Editar</button></div><div class="pl">${F.map(f=>`<div class="pr${f.p?' okr':''}"><span>${esc(f.x.name)}</span><b>${fmt(f.x.amount)}</b></div>`).join('')||'<p class="mute" style="margin:0;font-size:14px">Aún no agregas gastos fijos.</p>'}</div>
    <div class="pbig"><small>Total gastos</small><b>${fmt(fT)}</b><small>${nP} de ${F.length} pagados</small></div></section>
-  <section class="pan"><h3>Saldo</h3><div class="pl">${I.map(irow).join('')}</div>
-   <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div><div class="pr"><span>− Día a día</span><b>${fmt(dia)}</b></div>
-   <div class="pbig sal ${saldo<0?'neg':''}"><small>Saldo</small><b>${saldo<0?'−':''}${fmt(Math.abs(saldo))}</b><small>&nbsp;</small></div></section></div>
+  <section class="pan"><h3>Saldo${g?' real':''}</h3>${g?`<div class="pl"><div class="pr"><span>Tienes hoy (libreta)</span><b>${fmt(g.bal)}</b></div></div>
+   <div class="pr"><span>− Fijos por pagar</span><b>${fmt(fT-pagT)}</b></div>`:`<div class="pl">${I.map(irow).join('')}</div>
+   <div class="pr"><span>− Fijos</span><b>${fmt(fT)}</b></div><div class="pr"><span>− Día a día</span><b>${fmt(dia)}</b></div>`}
+   <div class="pbig sal ${saldo<0?'neg':''}"><small>${g?'Te queda de verdad':'Saldo'}</small><b>${saldo<0?'−':''}${fmt(Math.abs(saldo))}</b><small>${g&&Math.abs(dif)>=1000?`Según el plan serían ${fmt(plan)}`:'&nbsp;'}</small></div></section></div>
+  ${g&&Math.abs(dif)>=1000?`<small class="mute" style="display:block;margin:-6px 4px 8px">${dif>0?`Diferencia con el plan: <b>${fmt(dif)}</b> menos de lo planeado. Suele ser plata que salió sin anotarse (efectivo, transferencias) o un ingreso que no llegó completo.`:`Tienes <b>${fmt(-dif)}</b> más de lo que decía el plan.`}</small>`:''}
   ${S.card?`<small class="mute" style="display:block;margin:-6px 4px 0">El pago de la tarjeta no se cuenta como gasto: ni aquí ni en la dosis.</small>`:''}
   ${F.length?fold('Marca lo que vas pagando',`Faltan ${fmt(fT-pagT)}`,`<section class="card chk"><div class="sh"><h2>Marca lo que vas pagando</h2><button class="lnk" data-a="billsTable">Editar gastos fijos</button></div>
    <div class="list">${F.map(frow).join('')}</div>
